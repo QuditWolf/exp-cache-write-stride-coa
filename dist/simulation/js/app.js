@@ -634,5 +634,4 @@
     };
     requestAnimationFrame(step);
   }
-  window.__lab = { cfg, clk, det };
 })();

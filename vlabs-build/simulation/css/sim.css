@@ -1,5 +1,4 @@
-/* Desk & Library — cache lab theme. No external fonts/CDNs: works offline. */
-/* Unified white theme */
+/* Cache lab theme (white). Inter / Fira Code fonts, falls back to system fonts offline. */
 :root {
   --paper: #f8fafc;          /* bg-secondary */
   --paper-2: #f1f5f9;        /* bg-tertiary */

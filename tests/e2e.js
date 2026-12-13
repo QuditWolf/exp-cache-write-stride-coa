@@ -1,9 +1,10 @@
 // Headless end-to-end UI test. Usage: node tests/e2e.js <url-of-simulation-index.html>
-// Needs playwright-core (installed in tools/) and a Chromium binary (CHROME env var or /usr/sbin/chromium).
+// Needs playwright-core (installed in tools/) and a Chromium binary (set CHROME to its path if it is not found).
 const { chromium } = require('../tools/node_modules/playwright-core');
+const CHROME = process.env.CHROME || ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/sbin/chromium', '/usr/bin/google-chrome'].find((f) => require('fs').existsSync(f));
 (async () => {
   const url = process.argv[2] || 'http://localhost:8765/index.html';
-  const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/sbin/chromium', args: ['--no-sandbox'] });
+  const b = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });
   const p = await b.newPage({ viewport: { width: 1400, height: 900 } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   let ok = 0, bad = 0; const check = (n, c) => { c ? ok++ : (bad++, console.log('  ✗', n)); };
