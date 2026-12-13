@@ -1,5 +1,9 @@
 # Write Policies, Miss Types and Stride Performance: Virtual Lab
 
+> **Live on Vercel in 3 steps:** go to [vercel.com/new](https://vercel.com/new), import this repo (`QuditWolf/exp-cache-write-stride-coa`), set Framework Preset to **Other**, then press **Deploy**. `vercel.json` already serves `dist/` with no build step. Each push to `main` redeploys. CLI alternative: `cd dist && npx vercel --prod`.
+>
+> **Single-file version:** [`standalone/cache-lab.html`](standalone/cache-lab.html) is the whole lab (theory, tests, simulation) in one HTML file. Download it and double-click to open it offline, or upload just this file anywhere. [`standalone/simulation-only.html`](standalone/simulation-only.html) contains only the simulation.
+
 EEM713 Computer Architecture, Additional Assignment, VLAB Problem 16.
 Developed by **Shabd Sahni (QuditWolf)**, 2301399, Dayalbagh Educational Institute, Agra.
 
@@ -36,7 +40,9 @@ experiment/            vlab-template sources (aim, theory, procedure, pre/post t
     js/app.js            UI for the seven tabs
     js/charts.js         small dependency-free SVG charts
     css/sim.css
-dist/                  compiled standalone site (deploy this folder)
+dist/                  compiled site (deploy this folder; Vercel serves it)
+standalone/            the same lab as ONE self-contained HTML file (+ simulation-only file)
+vlabs-build/           the experiment built with the official virtual-labs/ph3-lab-mgmt tool (vlabs page format)
 tests/                 verify.test.js (64 checks against worked test cases), e2e.js (headless UI test), TEST_CASES.md
 tools/                 build.js (markdown + KaTeX → dist/), site shell CSS/JS
 docs/                  report and deployment notes
@@ -48,6 +54,15 @@ docs/                  report and deployment notes
 cd tools
 npm install          # marked, katex, playwright-core
 node build.js        # writes ../dist
+node standalone.js   # writes ../standalone/*.html
+```
+
+The official Virtual Labs format (`vlabs-build/`) is produced by [ph3-lab-mgmt](https://github.com/virtual-labs/ph3-lab-mgmt), which needs Node 18:
+
+```
+git clone https://github.com/virtual-labs/ph3-lab-mgmt && cd ph3-lab-mgmt && npm install
+npx -y node@18 main.js build --env=production --disableAnalytics --src=<path>/exp-cache-write-stride-coa
+# output: <path>/exp-cache-write-stride-coa/build
 ```
 
 ## Tests
