@@ -23,7 +23,7 @@ An interactive, browser-only lab (HTML + CSS + JavaScript) on cache write polici
 | 5 · Matrix Walk | Row-major vs column-major traversal of a 2-D array, animated, with a padding slider |
 | 6 · AMAT Scoreboard | Every scenario × every write policy: hit rate, AMAT, memory traffic, miss breakdown, miss-penalty sensitivity |
 
-Shared settings: cache size, block size, associativity (1, 2, 4, 8, 16-way or fully associative), LRU/FIFO, address bits, hit time, memory access time, miss penalty and an optional write buffer. Tabs 1–4 each open with a "predict first" question.
+Shared settings: cache size, block size, associativity (1, 2, 4, 8, 16-way or fully associative), LRU/FIFO, address bits, hit time, memory access time, miss penalty and an optional write buffer. Tabs 1–5 each have a "predict first" question.
 
 The site also has Aim, Theory (with LaTeX), Pretest (5 questions), Procedure, Posttest (5 questions), References and Contributors.
 
