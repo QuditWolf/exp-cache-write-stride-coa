@@ -69,7 +69,7 @@
     document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
     document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'p-' + t));
     $('config').style.display = t === 'intro' ? 'none' : '';
-    if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
+    try { if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t); } catch (e) { /* srcdoc / file iframe */ }
   }
   document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.goto)));
