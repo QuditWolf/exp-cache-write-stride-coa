@@ -16,15 +16,15 @@ The task is to build a cache performance lab that compares write policies, class
 
 Our own design goal was that a first-time learner should *see* why each number comes out the way it does. Every result is therefore shown as a step-by-step state change with a written reason, never as a bare figure.
 
-## 2. Teaching design
+## 2. Design
 
-**One metaphor throughout.** The cache is a small *study desk*, main memory is the *campus library*, a block is a *book* of several pages (words), and the miss penalty is the *walk to the library*. The dirty bit is a *sticky note*. The index is the *desk slot assigned by call number* and the tag is the *name on the spine*. The four write-policy combinations are four *clerks* with different habits. The 3C classification is a *detective* asking three questions.
+**Explained computation.** Every access prints its address split and the action taken, with its cost. For example: *"Evict dirty block 4: write whole block back to memory; Read miss (conflict): fetch block 0 into set 0, way 0 (81 cycles)."* Every miss is printed with the rule that classified it. The theory section uses KaTeX for its math, and the quiz questions are numbered.
 
-**Predict, then run.** Every tab opens with a "predict first" question: which clerk moves the fewest bytes, which miss type will dominate, what the hit rate of this stride will be. The answer is computed live from the learner's current settings, so the prediction always matches what they are about to run.
+**Side-by-side comparison.** All four write-policy combinations run on the same trace at the same time, so they can be compared on the same access. The stride and traversal results are drawn as a per-access outcome strip and a per-set histogram. This shows *where* the misses happen as well as how many there are.
 
-**No black boxes.** Earlier reviews of our deep-learning labs criticised hidden computation, so every access here prints its full reasoning. For example: *"Write miss (conflict): evict dirty block 4, write whole block back to memory; fetch block 0 into set 0, way 0. 81 cyc."* The Miss Detective draws its decision flowchart for every miss. Math in the theory section is typeset with KaTeX, and quiz questions are numbered.
+**One shared configuration.** A single configuration bar drives all four tabs: cache size, block size, associativity, LRU/FIFO, address bits, the three timing values and the write buffer. A change to one parameter updates every result.
 
-**One shared cache.** A single Cache Settings bar (size, block, associativity, LRU/FIFO, address bits, three timing values, write buffer) drives all tabs, so the learner can change one parameter and watch its effect everywhere.
+**Delivery.** The experiment follows the Virtual Labs Phase-3 format (aim, theory, pretest, procedure, simulation, posttest, references). It is built with the official `ph3-lab-mgmt` tool, so it renders like any vlabs.ac.in experiment.
 
 ## 3. Simulator architecture
 
@@ -35,9 +35,9 @@ cache-engine.js  (pure model, no DOM; runs in browser and Node)
    │       eviction, dirty write-back, traffic, cycles, action text)
    ├─ ShadowFA (fully associative LRU of equal size) + everResident set → 3C class
    └─ strideTrace(), matrixTrace(), parseTrace()
-app.js     seven tabs; each tab only calls the engine and draws its records
+app.js     four tabs; each tab only calls the engine and draws its records
 charts.js  dependency-free SVG line, grouped-bar and stacked-bar charts
-build.js   markdown + KaTeX → standalone dist/ site with interactive quizzes
+ph3-lab-mgmt  experiment/ (markdown + JSON quizzes) → Virtual Labs site
 ```
 
 Keeping the model separate from the UI means the *same code* that draws the screen is the code that the automated tests check.
@@ -75,27 +75,30 @@ This is the standard Hill–Smith definition. Under no-write-allocate, a write m
 
 ## 4. User interface
 
-![Four clerks after four steps of test case TC1](img/clerks.png)
+The simulator has four tabs under a shared configuration bar:
 
-*Figure 1. Four Clerks tab: per-policy desk contents with dirty bits, action narration and counters (TC1 after four accesses).*
+1. **Write Policies.** The trace runs through WT+WA, WT+NWA, WB+WA and WB+NWA. Each step shows the address split, each policy's action, cycle cost and cache contents (with dirty bits), and a comparison table of traffic, cycles and AMAT.
+2. **Miss Classification.** An access log gives each result and its reason, alongside the fully associative LRU reference list, the set of blocks ever resident, and the miss mix as associativity varies.
+3. **Stride & Traversal.** Shows the strided-access outcome strip, the per-set histogram, a statistics table, the hit-rate-vs-stride graph, and row-major vs column-major grids of a 2-D array with optional padding.
+4. **Performance Summary.** Gives AMAT and traffic for all scenarios under all policies, for read, write or read-modify-write mixes.
 
-![Miss detective on TC2](img/detective.png)
+![Write policies tab, TC1 after four accesses](img/write.png)
 
-*Figure 2. Miss Detective: the three-question flowchart for the current miss (a conflict miss in TC2), both shadow caches and the case file.*
+*Figure 1. Write Policies tab: test case TC1 after four accesses. Each policy card shows its action and cost for the current access, its cache contents and its counters.*
 
-![Stride explorer with a power-of-two stride](img/stride.png)
+![Miss classification on TC2](img/miss.png)
 
-*Figure 3. Stride Explorer with stride = cache size: only 1 of 16 sets is used; hit rate vs stride graph with markers.*
+*Figure 2. Miss Classification: TC2 log with the reason for each result, the reference models, and the miss mix against associativity.*
 
-![Matrix walk](img/matrix.png)
+![Stride and traversal](img/stride.png)
 
-*Figure 4. Matrix Walk: row-major 75 % hits vs column-major 0 % for a 16×16 int array on a 256 B direct-mapped cache.*
+*Figure 3. Stride & Traversal: unit stride (75 % first-pass hits), the hit rate vs stride graph with block and C/A markers, and the 16×16 array (row-major 75 % vs column-major 0 %).*
 
-The visual style follows our earlier labs (CNN, Activation/Optimization): white panels, a slate text palette and a blue accent, a top tab bar, a theory card on the left of each tab and controls below it. A fixed colour code is used everywhere: green = hit, blue = compulsory, amber = capacity, red = conflict, yellow = dirty. The layout collapses to one column on small screens.
+The visual style is plain: white panels, a slate text palette and a blue accent. A fixed colour code is used throughout: green = hit, blue = compulsory, amber = capacity, red = conflict, yellow = dirty.
 
 ## 5. Test cases and verification
 
-Four test cases were worked out step by step from the formulas, then run in the simulator. `tests/verify.test.js` checks 64 values (hits, each miss class, blocks fetched, words written, write-backs, dirty lines, bytes, cycles, AMAT). **All 64 match.** A headless browser test (`tests/e2e.js`, 21 checks) drives every tab and confirms that the UI shows the same numbers with no script errors.
+Four test cases were worked out step by step from the formulas, then run in the simulator. `tests/verify.test.js` checks 64 values (hits, each miss class, blocks fetched, words written, write-backs, dirty lines, bytes, cycles, AMAT). **All 64 match.** A headless browser test (`tests/e2e.js`, 15 checks) drives every tab and confirms that the UI shows the same numbers with no script errors.
 
 **TC1: write policies.** 64 B direct-mapped cache, 16 B blocks; $t_{hit}=1$, $t_{mem}=10$, $t_{MP}=40$. Trace: R 0x00, W 0x04, W 0x40, R 0x00, W 0x14, R 0x14.
 

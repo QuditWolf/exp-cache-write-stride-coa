@@ -59,7 +59,7 @@
 
   /** grouped bar. opts: {groups:[label], series:[{name,color,values:[]}], yLabel, yFmt, highlightMin} */
   function bars(el, o) {
-    const W = 520, H = 270, L = 52, R = 10, T = 28, B = 48;
+    const W = o.width || 520, H = o.height || 270, L = 52, R = 10, T = 28, B = 48;
     const yMax = niceMax(Math.max(1e-9, ...o.series.flatMap((s) => s.values)));
     const gW = (W - L - R) / o.groups.length;
     const bw = Math.min(34, (gW - 12) / o.series.length);

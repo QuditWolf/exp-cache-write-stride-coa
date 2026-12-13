@@ -1,23 +1,13 @@
 ## Theory
 
-### 1. Why a cache, and the desk-and-library picture
+### 1. Cache memory
 
-A processor can do useful work in about one clock cycle, while one main-memory access takes tens to hundreds of cycles. A **cache** is a small, fast memory between the processor and main memory that keeps copies of recently used data. When the requested data is in the cache, we have a **hit**. When it is not, we have a **miss**, and the data must be fetched from main memory. That fetch costs the **miss penalty**.
-
-Throughout this lab we use one picture:
-
-| Library world | Cache world |
-|:--|:--|
-| Your small study desk | The cache |
-| The campus library | Main memory |
-| A book (it holds several pages) | A **block** or **line** (it holds several words) |
-| Walking to the library | The miss penalty |
-| A sticky note saying "I wrote in this book" | The **dirty bit** |
+A processor can do useful work in about one clock cycle, while one main-memory access takes tens to hundreds of cycles. A **cache** is a small, fast memory between the processor and main memory that keeps copies of recently used data in fixed-size **blocks** (lines). When the requested data is in the cache, we have a **hit**. When it is not, we have a **miss**, and the block must be fetched from main memory. That fetch costs the **miss penalty**.
 
 Caches work because programs show **locality of reference**:
 
-- **Temporal locality**: a word used now is likely to be used again soon (you reopen the same book).
-- **Spatial locality**: words near a used word are likely to be used soon (you read the next page of the same book). This is why a whole block is fetched on a miss, not just one word.
+- **Temporal locality**: a word used now is likely to be used again soon.
+- **Spatial locality**: words near a used word are likely to be used soon. This is why a whole block is fetched on a miss, not just one word.
 
 ### 2. How an address finds its place in the cache
 
@@ -34,7 +24,7 @@ $$\underbrace{\text{tag}}_{n - s - b \text{ bits}} \;\Big|\; \underbrace{\text{i
 
 $$\text{block number} = \left\lfloor \frac{\text{address}}{B} \right\rfloor, \qquad \text{index} = \text{block number} \bmod S, \qquad \text{tag} = \left\lfloor \frac{\text{block number}}{S} \right\rfloor.$$
 
-The **index** selects the set, which is the desk slot assigned by the book's call number. The **tag** stored with each line is compared with the address tag to confirm which block is actually there. The **offset** picks the byte inside the block. A **valid bit** marks lines holding real data. When a set is full, a **replacement policy** chooses the victim. This lab offers **LRU** (least recently used) and **FIFO** (first in, first out).
+The **index** selects the set. The **tag** stored with each line is compared with the address tag to confirm which block is actually there. The **offset** picks the byte inside the block. A **valid bit** marks lines holding real data. When a set is full, a **replacement policy** chooses the victim. This lab offers **LRU** (least recently used) and **FIFO** (first in, first out).
 
 *Example.* For $C = 256$ B, $B = 16$ B and $A = 1$ we get $S = 16$, $b = 4$ and $s = 4$. Address $420 = \texttt{0x1A4}$ is in block $\lfloor 420/16 \rfloor = 26$. It maps to set $26 \bmod 16 = 10$ with tag $\lfloor 26/16 \rfloor = 1$ and offset $420 \bmod 16 = 4$.
 
@@ -69,7 +59,7 @@ Every miss falls into exactly one of three classes (Hill and Smith, 1989):
 1. If $X$ has never been resident in the cache, the miss is **compulsory**.
 2. Otherwise, consult a *shadow* fully associative LRU cache with the same number of blocks, which sees the same reference stream. If the shadow cache holds $X$, the miss is a **conflict** miss. If it does not, the miss is a **capacity** miss.
 
-(For no-write-allocate, a write miss does not bring the block in. The next access to that block is therefore still counted as compulsory, because the block has never been on the desk.)
+(For no-write-allocate, a write miss does not bring the block in. The next access to that block is therefore still counted as compulsory, because the block has never been resident.)
 
 ### 5. Timing and the average memory access time
 

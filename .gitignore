@@ -1,4 +1,5 @@
 build/
 node_modules/
 tools/node_modules/
+tools/.ph3-lab-mgmt/
 *.log

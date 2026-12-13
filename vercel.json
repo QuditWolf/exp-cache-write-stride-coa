@@ -1,6 +1,6 @@
 {
   "buildCommand": "",
   "installCommand": "",
-  "outputDirectory": "dist",
+  "outputDirectory": "vlabs-build",
   "framework": null
 }

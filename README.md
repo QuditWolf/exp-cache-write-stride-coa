@@ -1,35 +1,32 @@
 # Write Policies, Miss Types and Stride Performance: Virtual Lab
 
-> **Live (GitHub Pages):** https://quditwolf.github.io/exp-cache-write-stride-coa/ (single file: [/standalone/cache-lab.html](https://quditwolf.github.io/exp-cache-write-stride-coa/standalone/cache-lab.html), vlabs format: [/vlabs-build/](https://quditwolf.github.io/exp-cache-write-stride-coa/vlabs-build/))
+> **Live (GitHub Pages, Virtual Labs format):** https://quditwolf.github.io/exp-cache-write-stride-coa/ (opens [/vlabs-build/](https://quditwolf.github.io/exp-cache-write-stride-coa/vlabs-build/); single file: [/standalone/cache-lab.html](https://quditwolf.github.io/exp-cache-write-stride-coa/standalone/cache-lab.html))
 >
-> **Live on Vercel in 3 steps:** go to [vercel.com/new](https://vercel.com/new), import this repo (`QuditWolf/exp-cache-write-stride-coa`), set Framework Preset to **Other**, then press **Deploy**. `vercel.json` already serves `dist/` with no build step. Each push to `main` redeploys. CLI alternative: `cd dist && npx vercel --prod`.
+> **Live on Vercel in 3 steps:** go to [vercel.com/new](https://vercel.com/new), import this repo (`QuditWolf/exp-cache-write-stride-coa`), set Framework Preset to **Other**, then press **Deploy**. `vercel.json` already serves `vlabs-build/` (the Virtual Labs build) with no build step. Each push to `main` redeploys. CLI alternative: `cd vlabs-build && npx vercel --prod`.
 >
 > **Single-file version:** [`standalone/cache-lab.html`](standalone/cache-lab.html) is the whole lab (theory, tests, simulation) in one HTML file. Download it and double-click to open it offline, or upload just this file anywhere. [`standalone/simulation-only.html`](standalone/simulation-only.html) contains only the simulation.
 
 EEM713 Computer Architecture, Additional Assignment, VLAB Problem 16.
 Developed by **Shabd Sahni (QuditWolf)**, 2301399, Dayalbagh Educational Institute, Agra.
 
-An interactive, browser-only lab (HTML + CSS + JavaScript, no server, no build needed to run). It explains cache write policies, the 3C miss model and the effect of access stride, using a *study desk and campus library* metaphor (cache = desk, block = book, memory = library, dirty bit = sticky note).
+An interactive, browser-only lab (HTML + CSS + JavaScript) on cache write policies, the 3C miss model and the effect of access stride. It is built in the Virtual Labs Phase-3 experiment format.
 
 ## What is inside
 
-| Tab | What the learner does |
+| Simulation tab | Content |
 |:--|:--|
-| 0 · The Story | Metaphor and map of the lab |
-| 1 · Address Anatomy | Splits any address into tag / index / offset and highlights its set; includes a set-number quiz |
-| 2 · Four Clerks | Runs one R/W trace through **WT+WA, WT+NWA, WB+WA, WB+NWA** side by side: dirty bits, a courier animation for memory traffic, bytes moved, cycles and AMAT |
-| 3 · Miss Detective | Classifies each miss as **compulsory / capacity / conflict** with a three-question flowchart and two shadow caches; compares associativities |
-| 4 · Stride Explorer | Unit stride, stride = block, power-of-two (conflict) stride and padded stride; memory strip, set-usage histogram, **hit rate vs stride** graph |
-| 5 · Matrix Walk | Row-major vs column-major traversal of a 2-D array, animated, with a padding slider |
-| 6 · AMAT Scoreboard | Every scenario × every write policy: hit rate, AMAT, memory traffic, miss breakdown, miss-penalty sensitivity |
+| 1. Write Policies | One R/W trace run through **WT+WA, WT+NWA, WB+WA and WB+NWA** side by side. Shows the address breakdown, the per-access action and cycle cost, cache contents with dirty bits, and a comparison of traffic, cycles and AMAT. |
+| 2. Miss Classification | Every access classified as hit, **compulsory, capacity or conflict**, with the reason, using a fully associative LRU reference model. Also shows the miss mix against associativity. |
+| 3. Stride & Traversal | Unit, block-size, power-of-two and padded strides: hit rate, set usage and miss breakdown, plus a **hit rate vs stride** graph. Row-major vs column-major traversal of `int a[N][N+pad]`. |
+| 4. Performance Summary | AMAT and memory traffic for every scenario under all four write policies, with a miss breakdown. |
 
-Shared settings: cache size, block size, associativity (1, 2, 4, 8, 16-way or fully associative), LRU/FIFO, address bits, hit time, memory access time, miss penalty and an optional write buffer. Each tab has a "predict first" question.
+Shared settings: cache size, block size, associativity (1–16-way or fully associative), LRU/FIFO, address bits, hit time, memory access time, miss penalty and an optional write buffer.
 
 The site also has Aim, Theory (with LaTeX), Pretest (5 questions), Procedure, Posttest (5 questions), References and Contributors.
 
 ## Run it
 
-- **Easiest:** open `dist/index.html` in any modern browser. Everything runs locally; the only network request is for the Inter font, which falls back to the system font when offline.
+- **Easiest:** open `standalone/cache-lab.html` or `dist/index.html` in any modern browser. Everything runs locally; the only network request is for the Inter font, which falls back to the system font when offline.
 - Simulation only: `experiment/simulation/index.html`.
 - With a local server (optional): `cd dist && python3 -m http.server 8000`, then open http://localhost:8000.
 
@@ -39,14 +36,14 @@ The site also has Aim, Theory (with LaTeX), Pretest (5 questions), Procedure, Po
 experiment/            vlab-template sources (aim, theory, procedure, pre/post tests, references)
   simulation/          the interactive simulation
     js/cache-engine.js   pure cache model (write policies, 3C classification, timing); used by UI and tests
-    js/app.js            UI for the seven tabs
+    js/app.js            UI for the four tabs
     js/charts.js         small dependency-free SVG charts
     css/sim.css
-dist/                  compiled site (deploy this folder; Vercel serves it)
+dist/                  lightweight compiled site (same content, simpler shell)
 standalone/            the same lab as ONE self-contained HTML file (+ simulation-only file)
-vlabs-build/           the experiment built with the official virtual-labs/ph3-lab-mgmt tool (vlabs page format)
+vlabs-build/           the experiment built with the official virtual-labs/ph3-lab-mgmt tool (deployed site)
 tests/                 verify.test.js (64 checks against worked test cases), e2e.js (headless UI test), TEST_CASES.md
-tools/                 build.js (markdown + KaTeX → dist/), site shell CSS/JS
+tools/                 build-vlabs.sh (ph3 build → vlabs-build/), build.js (→ dist/), standalone.js, report.js
 docs/                  report and deployment notes
 ```
 
@@ -59,26 +56,8 @@ node build.js        # writes ../dist
 node standalone.js   # writes ../standalone/*.html
 ```
 
-The official Virtual Labs format (`vlabs-build/`) is produced by [ph3-lab-mgmt](https://github.com/virtual-labs/ph3-lab-mgmt), which needs Node 18:
+The Virtual Labs build (`vlabs-build/`) uses the official [ph3-lab-mgmt](https://github.com/virtual-labs/ph3-lab-mgmt) tool. The script clones it on first use and runs it under Node 18 via `npx`:
 
 ```
-git clone https://github.com/virtual-labs/ph3-lab-mgmt && cd ph3-lab-mgmt && npm install
-npx -y node@18 main.js build --env=production --disableAnalytics --src=<path>/exp-cache-write-stride-coa
-# output: <path>/exp-cache-write-stride-coa/build
+./tools/build-vlabs.sh   # writes ../vlabs-build
 ```
-
-## Tests
-
-```
-node tests/verify.test.js     # cache model vs worked test cases → 64 passed
-# UI end-to-end (needs Chromium): serve experiment/simulation on :8765, then
-node tests/e2e.js http://localhost:8765/index.html   # → 21 passed
-```
-
-## Deploy
-
-See [docs/DEPLOY_VERCEL.md](docs/DEPLOY_VERCEL.md).
-
-## License
-
-See [LICENSE](LICENSE).

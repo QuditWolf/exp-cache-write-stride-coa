@@ -3,393 +3,223 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Desk &amp; Library — Cache Write Policies, Miss Types &amp; Stride</title>
-<meta name="description" content="Interactive virtual lab: write-through vs write-back, write-allocate vs no-write-allocate, compulsory/capacity/conflict misses, stride and row/column-major performance, AMAT.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E📚%3C/text%3E%3C/svg%3E">
+<title>Cache Simulator: Write Policies, Miss Types and Stride</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/sim.css">
 </head>
 <body>
 
-<header class="topbar">
-  <div class="brand">Desk &amp; <b>Library</b> · Cache Lab</div>
-  <nav class="tabs" id="tabs">
-    <button class="tab active" data-tab="intro">0 · The Story</button>
-    <button class="tab" data-tab="anatomy">1 · Address Anatomy</button>
-    <button class="tab" data-tab="clerks">2 · Four Clerks (Write Policies)</button>
-    <button class="tab" data-tab="detective">3 · Miss Detective (3C)</button>
-    <button class="tab" data-tab="stride">4 · Stride Explorer</button>
-    <button class="tab" data-tab="matrix">5 · Matrix Walk</button>
-    <button class="tab" data-tab="amat">6 · AMAT Scoreboard</button>
-  </nav>
-</header>
+<nav class="tabbar">
+  <div class="logo">Cache <span>Simulator</span></div>
+  <button class="tab active" data-tab="write">1. Write Policies</button>
+  <button class="tab" data-tab="miss">2. Miss Classification</button>
+  <button class="tab" data-tab="stride">3. Stride &amp; Traversal</button>
+  <button class="tab" data-tab="amat">4. Performance Summary</button>
+</nav>
 
-<!-- ===================== shared cache configuration ===================== -->
-<section class="config" id="config">
-  <div class="group">
-    <label>Preset
-      <select id="cfgPreset">
-        <option value="tiny">Tiny desk (64 B, 16 B blocks, direct)</option>
-        <option value="small" selected>Small desk (256 B, 16 B blocks, direct)</option>
-        <option value="small2">Small desk, 2-way (256 B, 16 B, 2-way)</option>
-        <option value="mid">Medium (1 KB, 32 B blocks, direct)</option>
-        <option value="custom">Custom…</option>
-      </select>
-    </label>
-  </div>
-  <div class="group">
-    <label>Cache size (B)<select id="cfgCache"></select></label>
-    <label>Block size (B)<select id="cfgBlock"></select></label>
-    <label>Associativity<select id="cfgAssoc"></select></label>
-    <label>Replacement<select id="cfgRepl"><option>LRU</option><option>FIFO</option></select></label>
-    <label>Address bits<input id="cfgAddr" type="number" min="6" max="32" value="16"></label>
-  </div>
-  <div class="group">
-    <label title="cycles to check the cache and deliver a hit">Hit time (cyc)<input id="cfgHit" type="number" min="1" value="1"></label>
-    <label title="cycles for one word to/from main memory (used by write-through and no-write-allocate writes)">Memory access (cyc)<input id="cfgMem" type="number" min="1" value="10"></label>
-    <label title="extra cycles to bring one whole block from memory (also charged to write a dirty block back)">Miss penalty (cyc)<input id="cfgMP" type="number" min="1" value="40"></label>
-    <label class="chk" title="An ideal write buffer hides the memory time of word writes"><input id="cfgWB" type="checkbox"> Write buffer</label>
-  </div>
+<section class="config">
+  <label>Cache size<select id="cfgCache"></select></label>
+  <label>Block size<select id="cfgBlock"></select></label>
+  <label>Associativity<select id="cfgAssoc"></select></label>
+  <label>Replacement<select id="cfgRepl"><option>LRU</option><option>FIFO</option></select></label>
+  <label>Address bits<input id="cfgAddr" type="number" min="8" max="32" value="16"></label>
+  <span class="sep"></span>
+  <label>Hit time<input id="cfgHit" type="number" min="1" value="1"></label>
+  <label>Memory access<input id="cfgMem" type="number" min="1" value="10"></label>
+  <label>Miss penalty<input id="cfgMP" type="number" min="1" value="40"></label>
+  <label class="chk"><input id="cfgWB" type="checkbox"> Write buffer</label>
   <div class="derived" id="cfgDerived"></div>
 </section>
 
 <main>
 
-<!-- ============================ 0. STORY ============================ -->
-<section class="panel active" id="p-intro">
-  <div class="hero">
-    <div>
-      <div class="kicker">Virtual Lab · EEM713 Computer Architecture · Problem 16</div>
-      <h1>Write Policies, Miss Types &amp; Stride Performance</h1>
-      <p>Imagine you are studying at a <b>small desk</b> in your hostel. All the books you could ever need live in the <b>campus library</b>, a 10-minute walk away. The desk can hold only a few books. Every time the book you need is not on the desk you lose time walking. <b>That walk is a cache miss.</b></p>
-      <p>This lab asks three questions engineers ask about every cache:</p>
-      <ol class="steps-list">
-        <li><b>When you scribble a correction in a book, when does the library's master copy get fixed?</b> → <i>write policies</i> (tab 2)</li>
-        <li><b>Why was the book not on my desk?</b> → <i>compulsory, capacity, conflict misses</i> (tab 3)</li>
-        <li><b>Does the order in which I read pages matter?</b> → <i>stride and array traversal</i> (tabs 4–5)</li>
-      </ol>
-      <p class="muted">Set the cache once in the Cache Settings bar (visible on every other tab); every tab uses the same desk. Every tab has a "predict first" box: commit to a guess, then run the simulation.</p>
-      <div class="row"><button class="btn primary" data-goto="anatomy">Start: how an address finds its desk slot →</button></div>
-    </div>
-    <div class="card">
-      <svg viewBox="0 0 420 270" role="img" aria-label="Desk and library metaphor">
-        <rect x="0" y="0" width="420" height="270" fill="#f8fafc"/>
-        <!-- desk -->
-        <rect x="18" y="150" width="150" height="14" fill="#a16207" rx="3"/>
-        <rect x="28" y="164" width="10" height="70" fill="#854d0e"/><rect x="148" y="164" width="10" height="70" fill="#854d0e"/>
-        <g id="deskBooks">
-          <rect x="30" y="108" width="24" height="42" fill="#3b82f6" rx="2"/><text x="42" y="134" fill="#fff" font-size="11" text-anchor="middle" font-family="monospace">B7</text>
-          <rect x="60" y="108" width="24" height="42" fill="#3b82f6" rx="2"/><text x="72" y="134" fill="#fff" font-size="11" text-anchor="middle" font-family="monospace">B2</text>
-          <rect x="60" y="138" width="24" height="12" fill="#fde047"/>
-          <rect x="90" y="108" width="24" height="42" fill="#3b82f6" rx="2"/><text x="102" y="134" fill="#fff" font-size="11" text-anchor="middle" font-family="monospace">B4</text>
-          <rect x="120" y="108" width="24" height="42" fill="none" stroke="#c9bfa9" stroke-dasharray="3 3" rx="2"/>
-        </g>
-        <text x="93" y="256" text-anchor="middle" font-size="13" font-family="Inter, sans-serif">Desk = CACHE (4 slots)</text>
-        <text x="72" y="100" text-anchor="middle" font-size="10" fill="#7a5c00">sticky note = dirty</text>
-        <!-- library -->
-        <polygon points="260,70 400,70 330,30" fill="#3b82f6"/>
-        <rect x="268" y="70" width="124" height="140" fill="#f1f5f9" stroke="#3b82f6"/>
-        <g fill="#3b82f6" opacity=".85">
-          <rect x="278" y="82" width="10" height="30"/><rect x="291" y="82" width="10" height="30"/><rect x="304" y="82" width="10" height="30"/><rect x="317" y="82" width="10" height="30"/><rect x="330" y="82" width="10" height="30"/><rect x="343" y="82" width="10" height="30"/><rect x="356" y="82" width="10" height="30"/><rect x="369" y="82" width="10" height="30"/>
-          <rect x="278" y="122" width="10" height="30"/><rect x="291" y="122" width="10" height="30"/><rect x="304" y="122" width="10" height="30"/><rect x="317" y="122" width="10" height="30"/><rect x="330" y="122" width="10" height="30"/><rect x="343" y="122" width="10" height="30"/><rect x="356" y="122" width="10" height="30"/><rect x="369" y="122" width="10" height="30"/>
-          <rect x="278" y="162" width="10" height="30"/><rect x="291" y="162" width="10" height="30"/><rect x="304" y="162" width="10" height="30"/><rect x="317" y="162" width="10" height="30"/><rect x="330" y="162" width="10" height="30"/><rect x="343" y="162" width="10" height="30"/><rect x="356" y="162" width="10" height="30"/><rect x="369" y="162" width="10" height="30"/>
-        </g>
-        <text x="330" y="232" text-anchor="middle" font-size="13" font-family="Inter, sans-serif">Library = MAIN MEMORY</text>
-        <!-- path -->
-        <path d="M175 140 C 210 110, 230 110, 262 130" stroke="#7b8394" stroke-width="2" fill="none" stroke-dasharray="5 5"/>
-        <text x="205" y="96" text-anchor="middle" font-size="11" fill="#475569">the walk =</text><text x="205" y="109" text-anchor="middle" font-size="11" fill="#475569">miss penalty</text>
-        <text id="walker" x="190" y="134" font-size="20">🚶</text>
-      </svg>
-      <table class="mapping">
-        <tr><th>Library world</th><th>Cache world</th></tr>
-        <tr><td>Book (holds several pages)</td><td>Block / line (holds several words)</td></tr>
-        <tr><td>Desk slot assigned by call-number</td><td>Set chosen by the <b>index</b> bits</td></tr>
-        <tr><td>Name on the spine</td><td><b>Tag</b> (checked to confirm a hit)</td></tr>
-        <tr><td>Page number inside the book</td><td><b>Offset</b></td></tr>
-        <tr><td>Sticky note "I wrote in this"</td><td><b>Dirty bit</b> (write-back)</td></tr>
-        <tr><td>Walking to the library</td><td><b>Miss penalty</b> (memory traffic)</td></tr>
-      </table>
-    </div>
-  </div>
-</section>
-
-<!-- ============================ 1. ANATOMY ============================ -->
-<section class="panel" id="p-anatomy">
-  <div class="grid2">
-    <aside class="sidebar">
-      <div class="card story">
-        <h3>Call numbers, not searching</h3>
-        <p>A librarian never searches the whole desk. The book's call number says <i>which slot</i> it may sit in (<b>index</b>), the label on its spine confirms <i>which book</i> it is (<b>tag</b>), and the page number finds the line inside it (<b>offset</b>).</p>
-        <p class="mono">offset bits = log₂(block size)<br>index bits = log₂(#sets)<br>tag bits = address bits − index − offset</p>
-        <p class="muted">#sets = cache size ÷ (block size × ways). Fully associative ⇒ 1 set ⇒ 0 index bits: any book may go in any slot.</p>
-      </div>
-      <div class="card predict" id="anatomyQuiz"></div>
-    </aside>
-    <div>
-      <div class="card">
-        <h2>Address decoder</h2>
-        <div class="row">
-          <label class="field" style="flex:1">Address (decimal, 0x hex or 0b binary)
-            <input id="anaAddr" value="0x1A4" class="mono">
-          </label>
-          <button class="btn sm" id="anaRand">🎲 random</button>
-          <button class="btn sm" id="anaNext">+ one block</button>
-          <button class="btn sm" id="anaNextCache">+ cache size</button>
-        </div>
-        <div id="anaBits"></div>
-        <div id="anaFields"></div>
-        <div id="anaText" class="insight"></div>
-      </div>
-      <div class="card">
-        <h3>Where it lands on the desk</h3>
-        <div id="anaSets"></div>
-        <p class="muted">Try "+ cache size": the address jumps by exactly one cache-worth of bytes. The index stays the same and only the tag changes — these two addresses will always fight for the same slot in a direct-mapped cache. That fight is the seed of <b>conflict misses</b> and of <b>power-of-two stride</b> trouble.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ============================ 2. CLERKS ============================ -->
-<section class="panel" id="p-clerks">
-  <div class="grid2">
-    <aside class="sidebar">
-      <div class="card story">
-        <h3>Four clerks, one desk each</h3>
-        <p>Four clerks get the <i>same</i> list of reads (R) and writes (W). They differ only in two habits:</p>
-        <p><b>When the master copy is fixed</b><br>
-        ✍️🏃 <b>Write-through</b>: every correction is also carried to the library at once. Library always up to date, many trips.<br>
-        ✍️🗒️ <b>Write-back</b>: correct the desk copy, stick a note (dirty bit). The book goes back only when it leaves the desk.</p>
-        <p><b>What to do on a write to a book that is not on the desk</b><br>
-        📥 <b>Write-allocate</b>: fetch the book first, then write in it.<br>
-        📮 <b>No-write-allocate</b>: post the correction directly to the library; the desk is untouched.</p>
-        <p class="muted">Usual pairings: WB + WA (expect to reuse what you write), WT + NWA (writes go to memory anyway).</p>
-      </div>
+<!-- ======================= 1. WRITE POLICIES ======================= -->
+<section class="panel active" id="p-write">
+  <div class="layout">
+    <aside>
       <div class="card">
         <h3>Access trace</h3>
-        <div class="field">Preset
-          <select id="clkPreset">
-            <option value="tc1">Test case TC1 (sets Tiny desk)</option>
-            <option value="rmw">Counter update: read-modify-write loop</option>
-            <option value="log">Logging: write once, never read</option>
-            <option value="init">Initialise array then sum it</option>
-            <option value="hot">Hot variable written 8×</option>
+        <label class="field">Preset
+          <select id="wPreset">
+            <option value="tc1">TC1: mixed reads and writes (64 B cache)</option>
+            <option value="rmw">Read-modify-write loop</option>
+            <option value="once">Write-once output array</option>
+            <option value="hot">Repeated writes to one word</option>
           </select>
+        </label>
+        <textarea id="wTrace" rows="7" spellcheck="false"></textarea>
+        <div class="hint" id="wErr">Format: one access per line, e.g. <code>R 0x1C</code> or <code>W 64</code>.</div>
+        <div class="btns">
+          <button class="btn" id="wReset">Reset</button>
+          <button class="btn primary" id="wStep">Step</button>
+          <button class="btn" id="wRun">Run all</button>
         </div>
-        <textarea id="clkTrace" rows="8"></textarea>
-        <div id="clkErr" class="muted"></div>
-        <div class="row" style="margin-top:.4rem">
-          <button class="btn" id="clkReset">⟲ Reset</button>
-          <button class="btn primary" id="clkStep">Step ▶</button>
-          <button class="btn" id="clkPlay">Play ⏵</button>
-          <button class="btn" id="clkAll">Run all ⏭</button>
-        </div>
-        <label class="row muted" style="margin-top:.4rem"><input type="checkbox" id="clkFlush"> count end-of-run flush of dirty blocks</label>
+        <label class="chk2"><input type="checkbox" id="wFlush"> Count dirty blocks flushed at end</label>
+      </div>
+      <div class="card notes">
+        <h3>Notes</h3>
+        <p><b>Write-through (WT):</b> every write updates cache and memory.</p>
+        <p><b>Write-back (WB):</b> a write updates only the cache and sets the dirty bit; the block is written to memory on eviction.</p>
+        <p><b>Write-allocate (WA):</b> a write miss first fetches the block.</p>
+        <p><b>No-write-allocate (NWA):</b> a write miss writes the word to memory and leaves the cache unchanged.</p>
+        <p class="formula">Cost: hit = t<sub>hit</sub>; block fetch or dirty write-back = t<sub>MP</sub>; word written to memory = t<sub>mem</sub> (0 with write buffer).</p>
       </div>
     </aside>
     <div>
-      <div class="card predict" id="clkPredict"></div>
       <div class="card">
-        <div class="tracebar" id="clkBar"></div>
-        <div class="clerks" id="clkGrid"></div>
+        <h3>Current access</h3>
+        <div id="wCur" class="curline">—</div>
+        <div class="tracebar" id="wBar"></div>
       </div>
+      <div class="grid4" id="wGrid"></div>
       <div class="card">
-        <h3>Memory traffic &amp; time — who walked the most?</h3>
-        <div class="grid-auto">
-          <div class="chart" id="clkChartTraffic"></div>
-          <div class="chart" id="clkChartCycles"></div>
-        </div>
-        <div id="clkInsight" class="insight"></div>
+        <h3>Comparison</h3>
+        <div class="tablewrap"><table id="wTable"></table></div>
+        <div class="chart" id="wChart"></div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ============================ 3. DETECTIVE ============================ -->
-<section class="panel" id="p-detective">
-  <div class="grid2">
-    <aside class="sidebar">
-      <div class="card story">
-        <h3>Why wasn't the book on my desk?</h3>
-        <p><b style="color:var(--comp)">Compulsory (cold)</b> — this book has <i>never</i> been on the desk. Even an infinite desk would miss.</p>
-        <p><b style="color:#a86e00">Capacity</b> — it was here before, but the desk is simply too small: even if any book could sit in any slot (fully associative, same size), it would have been pushed out.</p>
-        <p><b style="color:var(--conf)">Conflict (collision)</b> — a free-seating desk of the same size <i>would</i> still have it. It was lost only because its <i>assigned</i> slot was needed by another book.</p>
-        <p class="muted">The detective keeps two imaginary "shadow" desks to decide: a list of every book ever seen, and a fully-associative LRU desk with the same number of slots.</p>
-      </div>
+<!-- ======================= 2. MISS CLASSIFICATION ======================= -->
+<section class="panel" id="p-miss">
+  <div class="layout">
+    <aside>
       <div class="card">
-        <h3>Trace</h3>
-        <div class="field">Preset
-          <select id="detPreset">
-            <option value="tc2">Test case TC2 (sets 16 B desk)</option>
-            <option value="ping">Ping-pong: two blocks, same set</option>
-            <option value="loop">Loop slightly larger than cache</option>
-            <option value="mix">Mixed</option>
+        <h3>Access trace</h3>
+        <label class="field">Preset
+          <select id="mPreset">
+            <option value="tc2">TC2: 3C example (16 B cache, 4 B blocks)</option>
+            <option value="ping">Two blocks mapping to one set</option>
+            <option value="loop">Loop one block larger than cache</option>
+            <option value="custom">Custom (edited)</option>
           </select>
+        </label>
+        <textarea id="mTrace" rows="7" spellcheck="false"></textarea>
+        <div class="hint" id="mErr"></div>
+        <div class="btns">
+          <button class="btn" id="mReset">Reset</button>
+          <button class="btn primary" id="mStep">Step</button>
+          <button class="btn" id="mRun">Run all</button>
         </div>
-        <textarea id="detTrace" rows="6"></textarea>
-        <div id="detErr" class="muted"></div>
-        <div class="row" style="margin-top:.4rem">
-          <button class="btn" id="detReset">⟲ Reset</button>
-          <button class="btn primary" id="detStep">Step ▶</button>
-          <button class="btn" id="detAll">Run all ⏭</button>
-        </div>
+      </div>
+      <div class="card notes">
+        <h3>Classification rule</h3>
+        <p>For a miss on block X:</p>
+        <ol>
+          <li>X never resident before → <b class="c-comp">compulsory</b></li>
+          <li>a fully associative LRU cache with the same number of blocks would hold X → <b class="c-conf">conflict</b></li>
+          <li>otherwise → <b class="c-cap">capacity</b></li>
+        </ol>
+        <p>Conflict misses fall as associativity rises; capacity misses need a larger cache; compulsory misses fall only with larger blocks.</p>
       </div>
     </aside>
     <div>
-      <div class="card predict" id="detPredict"></div>
-      <div class="grid-auto">
+      <div class="cols2">
         <div class="card">
-          <h3>Interrogation of access <span id="detNow">—</span></h3>
-          <div class="flow" id="detFlow"></div>
+          <h3>Cache contents</h3>
+          <div id="mCache"></div>
         </div>
         <div class="card">
-          <h3>The real desk</h3>
-          <div id="detReal"></div>
-          <h3 style="margin-top:.7rem">Shadow 1 · free-seating desk (fully assoc. LRU, same size)</h3>
-          <div class="shelf" id="detShadow"></div>
-          <h3 style="margin-top:.7rem">Shadow 2 · every book ever on the desk</h3>
-          <div class="shelf" id="detSeen"></div>
+          <h3>Reference models</h3>
+          <div class="kv"><span>Fully associative LRU (LRU → MRU)</span><code id="mShadow">—</code></div>
+          <div class="kv"><span>Blocks ever resident</span><code id="mSeen">—</code></div>
+          <div class="kv"><span>Totals</span><span id="mTotals">—</span></div>
         </div>
       </div>
       <div class="card">
-        <h3>Case file</h3>
-        <div class="stackbar" id="detBar"></div>
-        <div class="legend" style="margin:.4rem 0"><span style="--c:var(--hit)">hit</span><span style="--c:var(--comp)">compulsory</span><span style="--c:var(--cap)">capacity</span><span style="--c:var(--conf)">conflict</span></div>
-        <div class="scrollbox"><table id="detLog"></table></div>
+        <h3>Access log</h3>
+        <div class="tablewrap tall"><table id="mLog"></table></div>
       </div>
       <div class="card">
-        <h3>What if the desk had more freedom? (same trace, same size)</h3>
-        <div class="chart" id="detAssocChart"></div>
-        <div class="insight" id="detAssocText"></div>
+        <h3>Same trace, same capacity, varying associativity</h3>
+        <div class="chart" id="mAssoc"></div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ============================ 4. STRIDE ============================ -->
+<!-- ======================= 3. STRIDE & TRAVERSAL ======================= -->
 <section class="panel" id="p-stride">
-  <div class="grid2">
-    <aside class="sidebar">
-      <div class="card story">
-        <h3>Reading every k-th page</h3>
-        <p>A book holds several pages (words). Read pages 1, 2, 3, … and one walk to the library serves the whole book — <b>spatial locality</b>. Read every 4th page with 4-page books and <i>every</i> read needs a new book.</p>
-        <p>Worse: if the jump equals the number of desk slots × book size, every book you fetch has the <i>same</i> call-number slot. The rest of the desk sits empty while books keep kicking each other out.</p>
-      </div>
+  <div class="layout">
+    <aside>
       <div class="card">
-        <h3>Scenario</h3>
-        <div class="field">Quick scenario
-          <select id="strPreset">
-            <option value="unit">Unit stride (a[i])</option>
+        <h3>Strided access: a[i·s]</h3>
+        <label class="field">Scenario
+          <select id="sPreset">
+            <option value="unit">Unit stride</option>
             <option value="block">Stride = block size</option>
-            <option value="pow2">Power-of-two stride (= cache size)</option>
-            <option value="pow2pad">Same, padded by one block</option>
+            <option value="pow2">Stride = cache size / ways (power of two)</option>
+            <option value="pad">Same stride + one block (padded)</option>
             <option value="custom">Custom</option>
           </select>
-        </div>
-        <label class="field"><span>Stride (elements): <span class="val" id="strStrideV"></span></span><input type="range" id="strStride" min="1" max="128" value="1"></label>
-        <label class="field"><span>Elements touched per pass: <span class="val" id="strCountV"></span></span><input type="range" id="strCount" min="4" max="128" value="32"></label>
-        <label class="field"><span>Passes over the array: <span class="val" id="strPassV"></span></span><input type="range" id="strPass" min="1" max="4" value="2"></label>
-        <label class="field">Element size (B)<select id="strElem"><option>4</option><option>8</option></select></label>
-        <div class="row"><button class="btn" id="strAnim">Animate ⏵</button><button class="btn" id="strStop">Stop ⏹</button></div>
+        </label>
+        <label class="field"><span>Stride s (elements): <b id="sStrideV"></b></span><input type="range" id="sStride" min="1" max="128" value="1"></label>
+        <label class="field"><span>Elements per pass: <b id="sCountV"></b></span><input type="range" id="sCount" min="4" max="128" value="32"></label>
+        <label class="field"><span>Passes: <b id="sPassV"></b></span><input type="range" id="sPass" min="1" max="4" value="2"></label>
+        <label class="field">Element size<select id="sElem"><option value="4">4 B</option><option value="8">8 B</option></select></label>
       </div>
-      <div class="card predict" id="strPredict"></div>
+      <div class="card">
+        <h3>2-D array: int a[N][N + pad]</h3>
+        <label class="field">N<select id="xN"><option>8</option><option selected>16</option><option>32</option></select></label>
+        <label class="field"><span>Padding columns: <b id="xPadV"></b></span><input type="range" id="xPad" min="0" max="8" value="0"></label>
+      </div>
+      <div class="card notes">
+        <h3>Notes</h3>
+        <p class="formula">set(i) = ⌊ i·s·e / B ⌋ mod S</p>
+        <p>First-pass hit rate ≈ 1 − s·e/B while s·e &lt; B; it is 0 once s·e ≥ B (spatial locality lost).</p>
+        <p>If s·e is a multiple of C/A, every access maps to one set and repeated passes give conflict misses.</p>
+        <p>Row-major storage: address(i, j) = (i·(N+pad) + j)·e.</p>
+      </div>
     </aside>
     <div>
       <div class="card">
-        <div class="row"><h2 style="margin:0">Memory, one box per block</h2><span class="spacer"></span>
-          <div class="legend"><span style="--c:var(--hit)">hit</span><span style="--c:var(--comp)">compulsory</span><span style="--c:var(--cap)">capacity</span><span style="--c:var(--conf)">conflict</span></div></div>
-        <p class="muted" id="strMemNote"></p>
-        <div class="memstrip" id="strMem"></div>
-        <h3 style="margin-top:.8rem">Access sequence <span class="muted">(black bar = new pass)</span></h3>
-        <div class="seq" id="strSeq"></div>
-      </div>
-      <div class="grid-auto">
-        <div class="card">
-          <h3>Desk slot (set) usage</h3>
-          <div class="sets" id="strSets"></div>
-          <p class="muted">Bar height = accesses to that set; red = misses. Few tall bars ⇒ crowding.</p>
-        </div>
-        <div class="card">
-          <h3>Numbers</h3>
-          <div id="strStats"></div>
+        <h3>Strided access result</h3>
+        <div class="cols2 inner">
+          <div>
+            <div class="seq" id="sSeq"></div>
+            <div class="legend"><i class="hit"></i>hit <i class="compulsory"></i>compulsory <i class="capacity"></i>capacity <i class="conflict"></i>conflict <span class="muted">| bar = new pass</span></div>
+            <div class="sublabel">Accesses per set (shaded = misses)</div>
+            <div class="sets" id="sSets"></div>
+          </div>
+          <div><table id="sStats"></table></div>
         </div>
       </div>
       <div class="card">
-        <h3>Hit rate vs stride (current cache &amp; pass count)</h3>
-        <div class="chart" id="strChart"></div>
-        <div class="insight" id="strInsight"></div>
+        <h3>Hit rate vs stride</h3>
+        <div class="chart" id="sChart"></div>
+        <p class="caption" id="sCaption"></p>
+      </div>
+      <div class="card">
+        <h3>Row-major vs column-major traversal</h3>
+        <div class="cols2 inner">
+          <div><div class="sublabel">for i { for j { a[i][j] } } (row-major)</div><div class="matrix" id="xRow"></div><div class="mstats" id="xRowS"></div></div>
+          <div><div class="sublabel">for j { for i { a[i][j] } } (column-major)</div><div class="matrix" id="xCol"></div><div class="mstats" id="xColS"></div></div>
+        </div>
+        <p class="caption" id="xCaption"></p>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ============================ 5. MATRIX ============================ -->
-<section class="panel" id="p-matrix">
-  <div class="grid2">
-    <aside class="sidebar">
-      <div class="card story">
-        <h3>The book is written row by row</h3>
-        <p>C stores a 2-D array <b>row-major</b>: row 0's elements, then row 1's, … Walk along a row and you turn pages inside one book. Walk down a column and you jump a whole row's worth of bytes every step — a stride of <i>cols</i> elements.</p>
-        <p>Fix #1 <b>loop interchange</b>: swap the loops so the inner loop runs along the row.<br>Fix #2 <b>padding</b>: add a few unused columns so successive rows stop landing in the same set.</p>
-      </div>
-      <div class="card">
-        <h3>Matrix</h3>
-        <label class="field">Rows × Cols<select id="mxSize"><option value="8">8 × 8</option><option value="16" selected>16 × 16</option><option value="32">32 × 32</option></select></label>
-        <label class="field"><span>Padding columns: <span class="val" id="mxPadV">0</span></span><input type="range" id="mxPad" min="0" max="8" value="0"></label>
-        <div class="field">Traversal
-          <div class="seg" id="mxOrder"><button data-v="row" class="on">Row-major (i outer)</button><button data-v="col">Column-major (j outer)</button></div>
-        </div>
-        <div class="row"><button class="btn primary" id="mxAnim">Animate ⏵</button><button class="btn" id="mxStop">Stop ⏹</button><button class="btn" id="mxInstant">Show final</button></div>
-        <pre class="code" id="mxCode"></pre>
-      </div>
-      <div class="card predict" id="mxPredict"></div>
-    </aside>
-    <div>
-      <div class="grid-auto">
-        <div class="card">
-          <h3 id="mxTitleA">Row-major walk</h3>
-          <div class="matrix" id="mxGridA"></div>
-          <div id="mxStatsA" style="margin-top:.5rem"></div>
-        </div>
-        <div class="card">
-          <h3 id="mxTitleB">Column-major walk</h3>
-          <div class="matrix" id="mxGridB"></div>
-          <div id="mxStatsB" style="margin-top:.5rem"></div>
-        </div>
-      </div>
-      <div class="card">
-        <h3>Explanation</h3>
-        <div class="insight" id="mxInsight"></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ============================ 6. AMAT ============================ -->
+<!-- ======================= 4. SUMMARY ======================= -->
 <section class="panel" id="p-amat">
   <div class="card">
-    <h2>AMAT scoreboard — every scenario, every policy</h2>
-    <p>Average Memory Access Time is the single number that tells you how slow memory <i>feels</i>:</p>
-    <p class="mono" style="font-size:1.05rem">AMAT = Hit time + Miss rate × Miss penalty &nbsp;&nbsp;<span class="muted">(textbook, read-oriented)</span></p>
-    <p class="mono">Measured AMAT = (Σ cycles of every access, including write-through word writes and dirty write-backs) ÷ accesses</p>
-    <div id="amatFormula" class="insight"></div>
-  </div>
-  <div class="card">
-    <div class="row"><h3 style="margin:0">Scenarios</h3><span class="spacer"></span>
-      <span class="muted">Write mix for stride/matrix scenarios:</span>
-      <div class="seg" id="amatMix"><button data-v="R" class="on">all reads</button><button data-v="W">all writes</button><button data-v="RW">read then write</button></div>
+    <h3>AMAT per scenario and write policy</h3>
+    <div class="row">
+      <span class="formula">AMAT = t<sub>hit</sub> + miss rate × t<sub>MP</sub></span>
+      <span class="muted">Measured AMAT = total cycles / accesses (includes write-through and write-back costs).</span>
+      <span class="spacer"></span>
+      <label class="inline">Operation mix
+        <select id="aMix"><option value="R">reads</option><option value="W">writes</option><option value="RW">read then write</option></select>
+      </label>
     </div>
-    <div class="scrollbox" style="max-height:none;margin-top:.5rem"><table id="amatTable"></table></div>
+    <div class="tablewrap"><table id="aTable"></table></div>
   </div>
-  <div class="grid-auto">
-    <div class="card"><h3>AMAT per scenario, all four policies</h3><div class="chart" id="amatChart"></div></div>
-    <div class="card"><h3>Miss-type breakdown per scenario</h3><div class="chart" id="amatMissChart"></div></div>
-  </div>
-  <div class="card">
-    <h3>Sensitivity: how much does the walk cost?</h3>
-    <label class="field"><span>Miss penalty: <span class="val" id="amatMPV"></span> cycles</span><input type="range" id="amatMP" min="5" max="300" value="40"></label>
-    <div class="chart" id="amatSens" style="max-width:900px;margin:auto"></div>
-    <p class="muted">Lines: AMAT of each scenario (WB+WA) as the miss penalty grows. A scenario with a 75 % hit rate degrades 4× slower than one with 0 %.</p>
+  <div class="cols2">
+    <div class="card"><h3>Measured AMAT (cycles)</h3><div class="chart" id="aChart"></div></div>
+    <div class="card"><h3>Miss breakdown (WB+WA)</h3><div class="chart" id="aMiss"></div></div>
   </div>
 </section>
 
