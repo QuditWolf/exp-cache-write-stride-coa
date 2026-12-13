@@ -1,5 +1,7 @@
 # Write Policies, Miss Types and Stride Performance: Virtual Lab
 
+> **Live (GitHub Pages):** https://quditwolf.github.io/exp-cache-write-stride-coa/ (single file: [/standalone/cache-lab.html](https://quditwolf.github.io/exp-cache-write-stride-coa/standalone/cache-lab.html), vlabs format: [/vlabs-build/](https://quditwolf.github.io/exp-cache-write-stride-coa/vlabs-build/))
+>
 > **Live on Vercel in 3 steps:** go to [vercel.com/new](https://vercel.com/new), import this repo (`QuditWolf/exp-cache-write-stride-coa`), set Framework Preset to **Other**, then press **Deploy**. `vercel.json` already serves `dist/` with no build step. Each push to `main` redeploys. CLI alternative: `cd dist && npx vercel --prod`.
 >
 > **Single-file version:** [`standalone/cache-lab.html`](standalone/cache-lab.html) is the whole lab (theory, tests, simulation) in one HTML file. Download it and double-click to open it offline, or upload just this file anywhere. [`standalone/simulation-only.html`](standalone/simulation-only.html) contains only the simulation.
