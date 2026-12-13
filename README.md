@@ -13,14 +13,17 @@ An interactive, browser-only lab (HTML + CSS + JavaScript) on cache write polici
 
 ## What is inside
 
-| Simulation tab | Content |
+| Tab | What the learner does |
 |:--|:--|
-| 1. Write Policies | One R/W trace run through **WT+WA, WT+NWA, WB+WA and WB+NWA** side by side. Shows the address breakdown, the per-access action and cycle cost, cache contents with dirty bits, and a comparison of traffic, cycles and AMAT. |
-| 2. Miss Classification | Every access classified as hit, **compulsory, capacity or conflict**, with the reason, using a fully associative LRU reference model. Also shows the miss mix against associativity. |
-| 3. Stride & Traversal | Unit, block-size, power-of-two and padded strides: hit rate, set usage and miss breakdown, plus a **hit rate vs stride** graph. Row-major vs column-major traversal of `int a[N][N+pad]`. |
-| 4. Performance Summary | AMAT and memory traffic for every scenario under all four write policies, with a miss breakdown. |
+| 0 · The Story | Metaphor and map of the lab |
+| 1 · Address Anatomy | Splits any address into tag / index / offset and highlights its set; includes a set-number quiz |
+| 2 · Four Clerks | Runs one R/W trace through **WT+WA, WT+NWA, WB+WA, WB+NWA** side by side: dirty bits, a courier animation for memory traffic, bytes moved, cycles and AMAT |
+| 3 · Miss Detective | Classifies each miss as **compulsory / capacity / conflict** with a three-question flowchart and two shadow caches; compares associativities |
+| 4 · Stride Explorer | Unit stride, stride = block, power-of-two (conflict) stride and padded stride; memory strip, set-usage histogram, **hit rate vs stride** graph |
+| 5 · Matrix Walk | Row-major vs column-major traversal of a 2-D array, animated, with a padding slider |
+| 6 · AMAT Scoreboard | Every scenario × every write policy: hit rate, AMAT, memory traffic, miss breakdown, miss-penalty sensitivity |
 
-Shared settings: cache size, block size, associativity (1–16-way or fully associative), LRU/FIFO, address bits, hit time, memory access time, miss penalty and an optional write buffer.
+Shared settings: cache size, block size, associativity (1, 2, 4, 8, 16-way or fully associative), LRU/FIFO, address bits, hit time, memory access time, miss penalty and an optional write buffer. Tabs 1–4 each open with a "predict first" question.
 
 The site also has Aim, Theory (with LaTeX), Pretest (5 questions), Procedure, Posttest (5 questions), References and Contributors.
 
@@ -36,7 +39,7 @@ The site also has Aim, Theory (with LaTeX), Pretest (5 questions), Procedure, Po
 experiment/            vlab-template sources (aim, theory, procedure, pre/post tests, references)
   simulation/          the interactive simulation
     js/cache-engine.js   pure cache model (write policies, 3C classification, timing); used by UI and tests
-    js/app.js            UI for the four tabs
+    js/app.js            UI for the seven tabs
     js/charts.js         small dependency-free SVG charts
     css/sim.css
 dist/                  lightweight compiled site (same content, simpler shell)

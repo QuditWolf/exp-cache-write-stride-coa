@@ -3,346 +3,657 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cache Simulator: Write Policies, Miss Types and Stride</title>
+<title>Desk &amp; Library — Cache Write Policies, Miss Types &amp; Stride</title>
+<meta name="description" content="Interactive virtual lab: write-through vs write-back, write-allocate vs no-write-allocate, compulsory/capacity/conflict misses, stride and row/column-major performance, AMAT.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect x=%2210%22 y=%2220%22 width=%2280%22 height=%2260%22 rx=%228%22 fill=%22%233b82f6%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
-<style>/* Cache simulator: white educational theme (same palette as the CNN simulation) */
+<style>/* Desk & Library — cache lab theme. No external fonts/CDNs: works offline. */
+/* Unified white theme */
 :root {
-  --bg: #f8fafc; --bg2: #f1f5f9; --panel: #fff; --line: #e2e8f0;
-  --ink: #1e293b; --ink2: #475569; --ink3: #64748b;
-  --accent: #3b82f6; --accentL: rgba(59,130,246,.1);
-  --hit: #10b981; --comp: #3b82f6; --cap: #f59e0b; --conf: #ef4444; --dirty: #fde68a;
-  --mono: 'Fira Code', ui-monospace, Consolas, monospace;
+  --paper: #f8fafc;          /* bg-secondary */
+  --paper-2: #f1f5f9;        /* bg-tertiary */
+  --card: #ffffff;
+  --ink: #1e293b;
+  --ink-2: #475569;
+  --ink-3: #64748b;
+  --line: #e2e8f0;
+  --accent: #3b82f6;
+  --accent-light: rgba(59, 130, 246, 0.1);
+  --accent-2: #8b5cf6;
+  --hit: #10b981;
+  --hit-bg: #d1fae5;
+  --comp: #3b82f6;
+  --comp-bg: #dbeafe;
+  --cap: #f59e0b;
+  --cap-bg: #fef3c7;
+  --conf: #ef4444;
+  --conf-bg: #fee2e2;
+  --dirty: #fde047;
+  --mono: 'Fira Code', ui-monospace, "SF Mono", Consolas, monospace;
+  --sans: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --serif: var(--sans);
+  --radius: 10px;
+  --shadow: 0 4px 6px -1px rgba(0,0,0,.05), 0 2px 4px -1px rgba(0,0,0,.03);
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; }
-body { font: 14px/1.5 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--ink); }
-code, .mono, textarea, table, .tracebar, .curline, .formula { font-variant-ligatures: none; }
-code { font-family: var(--mono); font-size: .9em; }
-h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink3); font-weight: 600; margin: 0 0 .6rem; padding-bottom: .4rem; border-bottom: 1px solid var(--line); }
-p { margin: .35rem 0; color: var(--ink2); }
+html, body { margin: 0; padding: 0; }
+body { background: var(--paper); color: var(--ink); font: 15px/1.55 var(--sans); }
+h1, h2, h3 { font-family: var(--sans); line-height: 1.25; margin: 0 0 .5rem; }
+h1 { font-weight: 700; }
+h2 { font-size: 1.15rem; font-weight: 700; }
+h3 { font-size: 1rem; font-weight: 600; color: var(--ink); }
+p { margin: .4rem 0 .7rem; color: var(--ink-2); }
+b, strong { color: var(--ink); }
+code, .mono { font-family: var(--mono); font-size: .9em; }
+button { font: inherit; }
+a { color: var(--accent); }
 
-.tabbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 2px; flex-wrap: wrap; background: #fff; border-bottom: 1px solid var(--line); padding: .45rem .8rem; }
-.logo { font-weight: 600; font-size: .85rem; margin-right: 1rem; }
-.logo span { color: var(--accent); }
-.tab { border: none; background: none; color: var(--ink3); font: inherit; font-size: .8rem; font-weight: 500; padding: 6px 12px; border-radius: 10px; cursor: pointer; }
-.tab:hover { background: var(--bg2); color: var(--ink); }
-.tab.active { background: var(--accentL); color: var(--accent); font-weight: 600; }
+/* ---------- tab navigation (white bar, like CNN lab) ---------- */
+.topbar { position: sticky; top: 0; z-index: 30; background: rgba(255,255,255,.97); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); display: flex; align-items: center; gap: 1rem; padding: .45rem 1rem; flex-wrap: wrap; min-height: 52px; }
+.brand { font-weight: 600; font-size: .9rem; white-space: nowrap; color: var(--ink); }
+.brand b { color: var(--accent); font-weight: 700; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; }
+.tab { position: relative; background: transparent; color: var(--ink-3); border: none; border-radius: var(--radius); padding: 6px 12px; cursor: pointer; font-size: .8rem; font-weight: 500; transition: .2s; white-space: nowrap; }
+.tab:hover { background: var(--paper-2); color: var(--ink); }
+.tab.active { background: var(--accent-light); color: var(--accent); font-weight: 600; }
+.tab.active::after { content: ''; position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); width: 40%; height: 3px; background: var(--accent); border-radius: 2px; }
 
-.config { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem .8rem; padding: .5rem .8rem; background: #fff; border-bottom: 1px solid var(--line); font-size: .78rem; }
-.config label { display: flex; flex-direction: column; gap: 2px; color: var(--ink3); font-weight: 500; }
-.config select, .config input[type=number] { font: inherit; font-size: .82rem; padding: .25rem .4rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg2); color: var(--ink); width: 92px; }
-.config #cfgAssoc { width: 120px; }
-.config .sep { width: 1px; align-self: stretch; background: var(--line); }
+/* ---------- shared cache settings bar ---------- */
+.config { background: #fff; border-bottom: 1px solid var(--line); padding: .55rem 1rem; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: end; font-size: .82rem; }
+.config label { display: flex; flex-direction: column; gap: 3px; color: var(--ink-3); font-weight: 500; }
+.config select, .config input { font: inherit; padding: .32rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--paper-2); color: var(--ink); min-width: 70px; }
+.config select:focus, .config input:focus { outline: none; border-color: var(--accent); }
+.config input[type=number] { width: 80px; }
+.config .derived { margin-left: auto; font-family: var(--mono); font-size: .78rem; color: var(--ink-2); background: var(--accent-light); border-left: 3px solid var(--accent); padding: .35rem .6rem; border-radius: 6px; }
+.config .err { color: var(--conf); font-weight: 600; }
+.config .group { display: flex; gap: .6rem; padding-right: 1rem; border-right: 1px solid var(--line); flex-wrap: wrap; }
+.config .group:last-of-type { border-right: none; }
 .config .chk { flex-direction: row; align-items: center; gap: .3rem; }
-.derived { margin-left: auto; font-family: var(--mono); font-size: .75rem; color: var(--ink2); background: var(--bg2); padding: .3rem .55rem; border-radius: 6px; }
-.derived .err { color: var(--conf); font-family: inherit; }
 
-main { padding: .8rem; max-width: 1400px; margin: 0 auto; }
+/* ---------- layout ---------- */
+main { max-width: 1320px; margin: 0 auto; padding: 1rem; }
 .panel { display: none; }
-.panel.active { display: block; }
-.layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: .8rem; align-items: start; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .8rem .9rem; margin-bottom: .8rem; box-shadow: 0 1px 2px rgba(0,0,0,.03); }
-.cols2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: .8rem; }
-.cols2.inner { gap: 1.2rem; }
-.grid4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
-.grid4 .card { margin-bottom: 0; }
-.grid4 { margin-bottom: .8rem; }
-.notes p, .notes li { font-size: .84rem; }
-.notes ol { padding-left: 1.2rem; margin: .3rem 0; color: var(--ink2); }
-.formula { font-family: var(--mono); font-size: .8rem; background: var(--bg2); padding: .3rem .5rem; border-radius: 6px; color: var(--ink); display: inline-block; }
-.c-comp { color: var(--comp); } .c-cap { color: #b45309; } .c-conf { color: var(--conf); }
-
-.field { display: flex; flex-direction: column; gap: 3px; font-size: .82rem; color: var(--ink2); margin-bottom: .55rem; }
-.field select { font: inherit; padding: .35rem .45rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg2); }
-.field b { font-family: var(--mono); color: var(--ink); }
-input[type=range] { width: 100%; accent-color: var(--accent); }
-textarea { width: 100%; font: .82rem/1.4 var(--mono); border: 1px solid var(--line); border-radius: 6px; padding: .45rem; background: var(--bg2); color: var(--ink); resize: vertical; }
-textarea:focus, select:focus, input:focus { outline: none; border-color: var(--accent); }
-.hint { font-size: .76rem; color: var(--ink3); margin: .2rem 0 .5rem; }
-.hint.err { color: var(--conf); }
-.btns { display: flex; gap: .4rem; }
-.btn { border: 1px solid var(--line); background: #fff; color: var(--ink); padding: .38rem .8rem; border-radius: 6px; cursor: pointer; font: inherit; font-size: .84rem; font-weight: 500; }
-.btn:hover { border-color: var(--accent); color: var(--accent); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.chk2 { display: flex; gap: .35rem; align-items: center; font-size: .8rem; color: var(--ink2); margin-top: .5rem; }
-.row { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; margin-bottom: .6rem; }
+.panel.active { display: block; animation: fade .25s ease; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.grid2 { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 1rem; align-items: start; }
+.grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: .8rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .9rem 1rem; box-shadow: var(--shadow); }
+.card + .card { margin-top: .9rem; }
+.sidebar .card { position: relative; }
+.card > h3:first-child, .card .row > h3:first-child { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); border-bottom: 1px solid var(--line); padding-bottom: .4rem; margin-bottom: .6rem; }
+.story { border-left: 3px solid var(--accent); }
+.story > h3:first-child { font-size: 1rem; text-transform: none; letter-spacing: 0; color: var(--accent); border-bottom: none; padding-bottom: 0; }
+.story p { font-size: .92rem; line-height: 1.6; }
+.theory-step { background: var(--paper-2); border-left: 3px solid var(--accent); border-radius: var(--radius); padding: .7rem .8rem; margin: .5rem 0; font-size: .9rem; color: var(--ink-2); }
+.kicker { text-transform: uppercase; letter-spacing: .5px; font-size: .8rem; color: var(--accent); font-weight: 600; margin-bottom: .2rem; }
+.muted { color: var(--ink-3); font-size: .88rem; }
+.row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
 .spacer { flex: 1; }
-.inline { display: flex; gap: .4rem; align-items: center; font-size: .82rem; color: var(--ink2); }
-.inline select { font: inherit; padding: .25rem .4rem; border: 1px solid var(--line); border-radius: 6px; }
-.muted { color: var(--ink3); font-size: .8rem; }
-.caption { font-size: .84rem; margin-top: .4rem; }
-.sublabel { font-size: .76rem; color: var(--ink3); margin: .6rem 0 .3rem; font-family: var(--mono); }
+hr.soft { border: none; border-top: 1px dashed var(--line); margin: .8rem 0; }
 
-.curline { font-family: var(--mono); font-size: .86rem; }
-.curline .f { padding: .05rem .35rem; border-radius: 4px; margin: 0 .1rem; }
-.f.tag { background: #ede9fe; color: #5b21b6; } .f.idx { background: #dbeafe; color: #1d4ed8; } .f.off { background: #ffedd5; color: #9a3412; }
-.tracebar { display: flex; flex-wrap: wrap; gap: 3px; margin-top: .5rem; }
-.tracebar span { font-family: var(--mono); font-size: .74rem; padding: .1rem .35rem; border-radius: 4px; background: var(--bg2); color: var(--ink3); }
-.tracebar span.done { color: var(--ink2); }
-.tracebar span.cur { background: var(--accent); color: #fff; }
+/* ---------- controls ---------- */
+.btn { border: 1px solid var(--line); background: #fff; color: var(--ink); padding: .38rem .8rem; border-radius: 8px; cursor: pointer; transition: .15s; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn.primary:hover { filter: brightness(1.1); color: #fff; }
+.btn.warm { background: var(--accent-2); color: #fff; border-color: var(--accent-2); }
+.btn { font-size: .875rem; font-weight: 500; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.sm { padding: .2rem .55rem; font-size: .85rem; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: none; background: #fff; padding: .32rem .7rem; cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--ink); color: #fff; }
+textarea { width: 100%; font: .85rem/1.4 var(--mono); border: 1px solid var(--line); border-radius: 6px; padding: .5rem; resize: vertical; background: var(--paper-2); color: var(--ink); }
+textarea:focus { outline: none; border-color: var(--accent); }
+input[type=range] { width: 100%; accent-color: var(--accent-2); }
+.field { display: flex; flex-direction: column; gap: 3px; font-size: .88rem; color: var(--ink-2); margin-bottom: .55rem; }
+.field input, .field select { font: inherit; padding: .3rem .45rem; border: 1px solid var(--line); border-radius: 6px; }
+.field .val { font-family: var(--mono); color: var(--ink); font-weight: 600; }
 
-.pol h4 { margin: 0 0 .4rem; font-size: .88rem; display: flex; justify-content: space-between; align-items: baseline; }
-.pol h4 small { font-weight: 500; color: var(--ink3); font-size: .74rem; }
-.act { font-size: .8rem; color: var(--ink2); min-height: 2.6em; background: var(--bg2); border-radius: 6px; padding: .3rem .5rem; margin-bottom: .45rem; }
-.counters { display: grid; grid-template-columns: repeat(4, 1fr); gap: .2rem .6rem; font-size: .76rem; color: var(--ink3); margin-top: .45rem; }
-.counters b { display: block; font-family: var(--mono); color: var(--ink); font-size: .84rem; font-weight: 600; }
+/* ---------- outcome chips ---------- */
+.chip { display: inline-block; padding: .05rem .5rem; border-radius: 999px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+.chip.hit { background: var(--hit-bg); color: var(--hit); }
+.chip.compulsory { background: var(--comp-bg); color: var(--comp); }
+.chip.capacity { background: var(--cap-bg); color: #8a5a00; }
+.chip.conflict { background: var(--conf-bg); color: var(--conf); }
+.chip.dirty { background: var(--dirty); color: #5a4300; }
+.chip.neutral { background: var(--paper-2); color: var(--ink-2); }
+.legend { display: flex; gap: .6rem; flex-wrap: wrap; font-size: .82rem; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; background: var(--c); }
 
-table { border-collapse: collapse; width: 100%; font-size: .8rem; }
-th, td { padding: .25rem .45rem; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
-th { background: var(--bg2); color: var(--ink2); font-weight: 600; position: sticky; top: 0; }
-td.n, th.n { text-align: right; font-family: var(--mono); }
-td.m { font-family: var(--mono); }
-tr.flash td { background: #fef9c3; }
-tr.best td { font-weight: 600; }
-.tablewrap { overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
-.tablewrap.tall { max-height: 330px; }
-.d1 { background: var(--dirty); border-radius: 3px; padding: 0 .3rem; }
-.tag-o { display: inline-block; padding: 0 .4rem; border-radius: 999px; font-size: .72rem; font-weight: 600; }
-.tag-o.hit { background: #d1fae5; color: #047857; } .tag-o.compulsory { background: #dbeafe; color: #1d4ed8; }
-.tag-o.capacity { background: #fef3c7; color: #92400e; } .tag-o.conflict { background: #fee2e2; color: #b91c1c; }
-.kv { display: flex; flex-direction: column; gap: 2px; margin-bottom: .6rem; font-size: .8rem; color: var(--ink3); }
-.kv code { color: var(--ink); background: var(--bg2); padding: .25rem .4rem; border-radius: 4px; white-space: normal; word-break: break-word; }
-.kv span:last-child { color: var(--ink); }
+/* ---------- address bits ---------- */
+.bits { display: flex; flex-wrap: wrap; gap: 2px; font-family: var(--mono); margin: .5rem 0; }
+.bit { width: 26px; height: 34px; display: grid; place-items: center; border-radius: 5px; font-weight: 700; font-size: 1rem; }
+.bit.tag { background: #e6ddff; color: #4b2fa8; }
+.bit.index { background: #d6eefc; color: #0b5d8a; }
+.bit.offset { background: #ffe7cc; color: #9a4a00; }
+.bitlabels { display: flex; gap: 2px; font-size: .72rem; color: var(--ink-3); font-family: var(--mono); }
+.fieldbox { display: inline-flex; flex-direction: column; align-items: center; padding: .4rem .8rem; border-radius: 8px; margin-right: .4rem; font-family: var(--mono); }
+.fieldbox small { font-family: var(--sans); font-size: .72rem; opacity: .8; }
+.fieldbox.tag { background: #e6ddff; color: #4b2fa8; }
+.fieldbox.index { background: #d6eefc; color: #0b5d8a; }
+.fieldbox.offset { background: #ffe7cc; color: #9a4a00; }
 
+/* ---------- cache tables ---------- */
+table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+th, td { padding: .25rem .4rem; border-bottom: 1px solid var(--line); text-align: left; }
+th { color: var(--ink-2); font-weight: 600; background: var(--paper-2); position: sticky; top: 0; }
+td.num, th.num { text-align: right; font-family: var(--mono); }
+.ctable td { font-family: var(--mono); }
+.ctable tr.flash td { animation: flash 0.9s ease; }
+@keyframes flash { from { background: #fef08a; } to { background: transparent; } }
+.ctable .set-sep td { border-top: 2px solid var(--line); }
+.dirtybit { display: inline-block; min-width: 18px; text-align: center; border-radius: 3px; }
+.dirtybit.on { background: var(--dirty); box-shadow: 1px 1px 0 #ca8a04; transform: rotate(-3deg); }
+.scrollbox { max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+
+/* ---------- clerk race ---------- */
+.clerks { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: .8rem; }
+.clerk { border-top: 5px solid var(--c, var(--accent)); }
+.clerk h3 { display: flex; align-items: center; gap: .4rem; font-size: 1rem; }
+.clerk .avatar { font-family: var(--mono); font-size: .7rem; font-weight: 600; color: #fff; background: var(--c, var(--accent)); border-radius: 5px; padding: .1rem .4rem; }
+.lane { position: relative; height: 46px; background: repeating-linear-gradient(90deg, #f1f5f9 0 14px, #fff 14px 28px); border: 1px solid var(--line); border-radius: 8px; margin: .4rem 0; overflow: hidden; }
+.lane .end { position: absolute; top: 50%; transform: translateY(-50%); display: flex; }
+.lane .end.l { left: 6px; } .lane .end.r { right: 6px; }
+.courier { position: absolute; top: 50%; display: flex; transform: translate(-50%, -50%); transition: left .55s ease-in-out; }
+.courier .walkfig .legA { animation: legA .3s ease-in-out infinite alternate; transform-origin: 0 -10px; }
+.courier .walkfig .legB { animation: legA .3s ease-in-out infinite alternate-reverse; transform-origin: 0 -10px; }
+@keyframes legA { from { transform: rotate(-22deg); } to { transform: rotate(22deg); } }
+.ok { color: var(--hit); } .no { color: var(--conf); }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: .2rem .8rem; font-size: .83rem; }
+.stats div { display: flex; justify-content: space-between; border-bottom: 1px dotted var(--line); }
+.stats b { font-family: var(--mono); }
+.action { min-height: 3.2em; font-size: .84rem; background: var(--paper); border-radius: 6px; padding: .35rem .5rem; color: var(--ink-2); }
+.tracebar { display: flex; flex-wrap: wrap; gap: 3px; margin: .4rem 0; }
+.tracebar .t { font-family: var(--mono); font-size: .78rem; padding: .12rem .35rem; border-radius: 5px; background: var(--paper-2); border: 1px solid transparent; }
+.tracebar .t.cur { border-color: var(--ink); background: var(--dirty); }
+.tracebar .t.done { opacity: .55; }
+.winner { outline: 3px solid var(--hit); }
+
+/* ---------- predict box ---------- */
+.predict { background: #fffbeb; border: 1px dashed #f59e0b; border-radius: var(--radius); padding: .7rem .9rem; }
+
+.predict .opts { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0; }
+.predict .opts button { border: 1px solid #fcd34d; background: #fff; border-radius: 999px; padding: .25rem .75rem; cursor: pointer; }
+.predict .opts button.picked { background: var(--ink); color: #fff; border-color: var(--ink); }
+.predict .reveal { font-size: .9rem; margin-top: .3rem; }
+.predict .reveal.good { color: var(--hit); }
+.predict .reveal.bad { color: var(--conf); }
+
+/* ---------- detective ---------- */
+.flow { display: flex; flex-direction: column; gap: .4rem; }
+.flow .q { border: 2px solid var(--line); border-radius: 10px; padding: .45rem .6rem; font-size: .9rem; transition: .2s; background: #fff; }
+.flow .q.yes { border-color: var(--hit); background: var(--hit-bg); }
+.flow .q.no { border-color: var(--conf); background: #fff3f3; }
+.flow .q.verdict { text-align: center; font-weight: 700; font-size: 1.05rem; }
+.flow .arrow { text-align: center; color: var(--ink-3); line-height: 1; }
+.shelf { display: flex; flex-wrap: wrap; gap: 4px; }
+.book { min-width: 34px; height: 40px; border-radius: 3px 3px 2px 2px; display: grid; place-items: center; font: 700 .78rem var(--mono); color: #fff; background: var(--accent); box-shadow: inset -4px 0 0 rgba(0,0,0,.15); padding: 0 4px; }
+.book.empty { background: repeating-linear-gradient(45deg, #f1f5f9 0 4px, #fff 4px 8px); color: var(--ink-3); box-shadow: none; border: 1px dashed var(--line); }
+.book.focus { outline: 3px solid var(--dirty); outline-offset: 1px; }
+.book.dirty { box-shadow: inset -4px 0 0 rgba(0,0,0,.15), inset 0 -10px 0 var(--dirty); color: #fff; }
+.stackbar { display: flex; height: 26px; border-radius: 6px; overflow: hidden; background: var(--paper-2); font-size: .75rem; font-weight: 700; color: #fff; }
+.stackbar div { display: grid; place-items: center; transition: width .3s; white-space: nowrap; overflow: hidden; }
+
+/* ---------- stride / memory strip ---------- */
+.memstrip { display: flex; flex-wrap: wrap; gap: 3px; }
+.mblock { display: flex; border: 1px solid #cbd5e1; border-radius: 4px; overflow: hidden; background: #fff; }
+.mword { width: 11px; height: 18px; border-right: 1px solid #eef2f7; }
+.mword:last-child { border-right: none; }
+.mword.hit { background: var(--hit); }
+.mword.compulsory { background: var(--comp); }
+.mword.capacity { background: var(--cap); }
+.mword.conflict { background: var(--conf); }
+.mword.cur { outline: 2px solid var(--ink); outline-offset: -1px; }
 .seq { display: flex; flex-wrap: wrap; gap: 2px; }
-.seq i, .legend i { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
-.legend { font-size: .74rem; color: var(--ink3); margin-top: .4rem; display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; }
-.legend i { margin-left: .4rem; vertical-align: -1px; }
-i.hit { background: var(--hit); } i.compulsory { background: var(--comp); } i.capacity { background: var(--cap); } i.conflict { background: var(--conf); }
-.seq i.sep { width: 2px; background: var(--ink); margin: 0 3px; }
-.sets { display: flex; gap: 2px; align-items: flex-end; height: 70px; border-bottom: 1px solid var(--line); }
-.sets div { flex: 1; min-width: 3px; background: var(--accentL); position: relative; border-radius: 2px 2px 0 0; }
-.sets div span { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(239,68,68,.55); border-radius: 2px 2px 0 0; }
+.seq i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+.seq i.hit { background: var(--hit); } .seq i.compulsory { background: var(--comp); } .seq i.capacity { background: var(--cap); } .seq i.conflict { background: var(--conf); }
+.seq i.pass-sep { width: 2px; background: var(--ink); margin: 0 3px; }
+.sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(26px, 1fr)); gap: 3px; }
+.setcell { height: 46px; border-radius: 4px; background: var(--paper-2); position: relative; overflow: hidden; border: 1px solid var(--line); }
+.setcell .fill { position: absolute; bottom: 0; left: 0; right: 0; background: var(--accent); opacity: .85; transition: height .25s; }
+.setcell .fill.miss { background: var(--conf); opacity: .55; }
+.setcell span { position: absolute; top: 1px; left: 0; right: 0; text-align: center; font: .62rem var(--mono); color: var(--ink-2); z-index: 1; }
+.insight { border-left: 3px solid var(--accent); background: var(--accent-light); color: var(--ink); padding: .5rem .8rem; border-radius: 0 8px 8px 0; font-size: .9rem; }
+.insight.warn { border-color: var(--conf); background: #fbeeee; }
+.insight.ok { border-color: var(--hit); background: #ecf7f0; }
 
-.matrix { display: grid; gap: 1px; width: fit-content; }
-.matrix div { width: 13px; height: 13px; background: var(--bg2); }
-.matrix.big div { width: 7px; height: 7px; }
-.matrix div.hit { background: var(--hit); } .matrix div.compulsory { background: var(--comp); }
-.matrix div.capacity { background: var(--cap); } .matrix div.conflict { background: var(--conf); }
-.matrix div.pad { background: repeating-linear-gradient(45deg, #cbd5e1 0 2px, #fff 2px 4px); }
-.mstats { font-family: var(--mono); font-size: .78rem; color: var(--ink2); margin-top: .4rem; }
+/* ---------- matrix ---------- */
+.matrix { display: grid; gap: 2px; width: fit-content; }
+.mcell { width: 20px; height: 20px; border-radius: 3px; background: var(--paper-2); font: .55rem var(--mono); color: transparent; display: grid; place-items: center; }
+.mcell.hit { background: var(--hit); }
+.mcell.compulsory { background: var(--comp); }
+.mcell.capacity { background: var(--cap); }
+.mcell.conflict { background: var(--conf); }
+.mcell.pad { background: repeating-linear-gradient(45deg, #ddd 0 3px, #fff 3px 6px); }
+.mcell.cur { outline: 2px solid var(--ink); }
+pre.code { background: #1e293b; color: #e6e9ef; padding: .6rem .8rem; border-radius: 8px; font: .85rem/1.45 var(--mono); overflow-x: auto; margin: .4rem 0; }
+pre.code .hl { background: #4a3e10; color: var(--dirty); }
+pre.code .kw { color: #8fb8ff; }
 
+/* ---------- charts ---------- */
 .chart svg { width: 100%; height: auto; display: block; }
-.chart .axis { stroke: #94a3b8; }
+.chart .axis { stroke: #9aa1af; stroke-width: 1; }
 .chart .gridl { stroke: #eef2f7; }
-.chart text { font: 11px 'Inter', system-ui, sans-serif; fill: var(--ink2); }
+.chart text { font: 11px var(--sans); fill: var(--ink-2); }
 
-@media (max-width: 1000px) { .layout, .cols2, .grid4 { grid-template-columns: 1fr; } .derived { margin-left: 0; } }
+/* ---------- intro / story ---------- */
+.hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1.2rem; align-items: center; }
+.hero h1 { font-size: 2rem; }
+.mapping td:first-child { font-weight: 600; white-space: nowrap; }
+.mapping td { vertical-align: top; }
+.steps-list { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+.steps-list li { counter-increment: s; padding: .35rem 0 .35rem 2.1rem; position: relative; }
+.steps-list li::before { content: counter(s); position: absolute; left: 0; top: .3rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--dirty); display: grid; place-items: center; font-weight: 700; font-size: .85rem; }
+
+@media (max-width: 900px) {
+  .grid2, .hero { grid-template-columns: 1fr; }
+  .config .derived { margin-left: 0; }
+}
+
+/* ---- refinements ---- */
+code, .mono, textarea, .ctable td, .tracebar .t, .bits, pre.code, .config .derived { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; }
+.clerks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.card.clerk > h3:first-child { font-size: .95rem; text-transform: none; letter-spacing: 0; color: var(--ink); border-bottom: none; padding-bottom: 0; }
+.clerk .ctable td, .clerk .ctable th { padding: .18rem .35rem; }
+@media (max-width: 1100px) { .clerks { grid-template-columns: 1fr; } }
+.grid-auto > .card, .clerks > .card, .grid2 > div > .grid-auto { margin-top: 0; }
+.grid2 > div > .grid-auto { margin-top: .9rem; margin-bottom: .9rem; }
+
+/* compact look (new UI) */
+body { font-size: 14px; }
+.tab.active::after { display: none; }
+.topbar { box-shadow: none; min-height: 46px; }
+.card { box-shadow: 0 1px 2px rgba(0,0,0,.03); }
 </style>
 </head>
 <body>
 
-<nav class="tabbar">
-  <div class="logo">Cache <span>Simulator</span></div>
-  <button class="tab active" data-tab="write">1. Write Policies</button>
-  <button class="tab" data-tab="miss">2. Miss Classification</button>
-  <button class="tab" data-tab="stride">3. Stride &amp; Traversal</button>
-  <button class="tab" data-tab="amat">4. Performance Summary</button>
-</nav>
+<header class="topbar">
+  <div class="brand">Cache <b>Simulator</b></div>
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="intro">0 · The Story</button>
+    <button class="tab" data-tab="anatomy">1 · Address Anatomy</button>
+    <button class="tab" data-tab="clerks">2 · Four Clerks (Write Policies)</button>
+    <button class="tab" data-tab="detective">3 · Miss Detective (3C)</button>
+    <button class="tab" data-tab="stride">4 · Stride Explorer</button>
+    <button class="tab" data-tab="matrix">5 · Matrix Walk</button>
+    <button class="tab" data-tab="amat">6 · AMAT Scoreboard</button>
+  </nav>
+</header>
 
-<section class="config">
-  <label>Cache size<select id="cfgCache"></select></label>
-  <label>Block size<select id="cfgBlock"></select></label>
-  <label>Associativity<select id="cfgAssoc"></select></label>
-  <label>Replacement<select id="cfgRepl"><option>LRU</option><option>FIFO</option></select></label>
-  <label>Address bits<input id="cfgAddr" type="number" min="8" max="32" value="16"></label>
-  <span class="sep"></span>
-  <label>Hit time<input id="cfgHit" type="number" min="1" value="1"></label>
-  <label>Memory access<input id="cfgMem" type="number" min="1" value="10"></label>
-  <label>Miss penalty<input id="cfgMP" type="number" min="1" value="40"></label>
-  <label class="chk"><input id="cfgWB" type="checkbox"> Write buffer</label>
+<!-- ===================== shared cache configuration ===================== -->
+<section class="config" id="config">
+  <div class="group">
+    <label>Preset
+      <select id="cfgPreset">
+        <option value="tiny">Tiny desk (64 B, 16 B blocks, direct)</option>
+        <option value="small" selected>Small desk (256 B, 16 B blocks, direct)</option>
+        <option value="small2">Small desk, 2-way (256 B, 16 B, 2-way)</option>
+        <option value="mid">Medium (1 KB, 32 B blocks, direct)</option>
+        <option value="custom">Custom…</option>
+      </select>
+    </label>
+  </div>
+  <div class="group">
+    <label>Cache size (B)<select id="cfgCache"></select></label>
+    <label>Block size (B)<select id="cfgBlock"></select></label>
+    <label>Associativity<select id="cfgAssoc"></select></label>
+    <label>Replacement<select id="cfgRepl"><option>LRU</option><option>FIFO</option></select></label>
+    <label>Address bits<input id="cfgAddr" type="number" min="6" max="32" value="16"></label>
+  </div>
+  <div class="group">
+    <label title="cycles to check the cache and deliver a hit">Hit time (cyc)<input id="cfgHit" type="number" min="1" value="1"></label>
+    <label title="cycles for one word to/from main memory (used by write-through and no-write-allocate writes)">Memory access (cyc)<input id="cfgMem" type="number" min="1" value="10"></label>
+    <label title="extra cycles to bring one whole block from memory (also charged to write a dirty block back)">Miss penalty (cyc)<input id="cfgMP" type="number" min="1" value="40"></label>
+    <label class="chk" title="An ideal write buffer hides the memory time of word writes"><input id="cfgWB" type="checkbox"> Write buffer</label>
+  </div>
   <div class="derived" id="cfgDerived"></div>
 </section>
 
 <main>
 
-<!-- ======================= 1. WRITE POLICIES ======================= -->
-<section class="panel active" id="p-write">
-  <div class="layout">
-    <aside>
-      <div class="card">
-        <h3>Access trace</h3>
-        <label class="field">Preset
-          <select id="wPreset">
-            <option value="tc1">TC1: mixed reads and writes (64 B cache)</option>
-            <option value="rmw">Read-modify-write loop</option>
-            <option value="once">Write-once output array</option>
-            <option value="hot">Repeated writes to one word</option>
-          </select>
-        </label>
-        <textarea id="wTrace" rows="7" spellcheck="false"></textarea>
-        <div class="hint" id="wErr">Format: one access per line, e.g. <code>R 0x1C</code> or <code>W 64</code>.</div>
-        <div class="btns">
-          <button class="btn" id="wReset">Reset</button>
-          <button class="btn primary" id="wStep">Step</button>
-          <button class="btn" id="wRun">Run all</button>
-        </div>
-        <label class="chk2"><input type="checkbox" id="wFlush"> Count dirty blocks flushed at end</label>
+<!-- ============================ 0. STORY ============================ -->
+<section class="panel active" id="p-intro">
+  <div class="hero">
+    <div>
+      <div class="kicker">Virtual Lab · EEM713 Computer Architecture · Problem 16</div>
+      <h1>Write Policies, Miss Types &amp; Stride Performance</h1>
+      <p>Imagine you are studying at a <b>small desk</b> in your hostel. All the books you could ever need live in the <b>campus library</b>, a 10-minute walk away. The desk can hold only a few books. Every time the book you need is not on the desk you lose time walking. <b>That walk is a cache miss.</b></p>
+      <p>This lab asks three questions engineers ask about every cache:</p>
+      <ol class="steps-list">
+        <li><b>When you scribble a correction in a book, when does the library's master copy get fixed?</b> → <i>write policies</i> (tab 2)</li>
+        <li><b>Why was the book not on my desk?</b> → <i>compulsory, capacity, conflict misses</i> (tab 3)</li>
+        <li><b>Does the order in which I read pages matter?</b> → <i>stride and array traversal</i> (tabs 4–5)</li>
+      </ol>
+      <p class="muted">Set the cache once in the Cache Settings bar (visible on every other tab); every tab uses the same desk. Every tab has a "predict first" box: commit to a guess, then run the simulation.</p>
+      <div class="row"><button class="btn primary" data-goto="anatomy">Start: how an address finds its desk slot →</button></div>
+    </div>
+    <div class="card">
+      <svg viewBox="0 0 420 270" role="img" aria-label="Desk and library metaphor">
+        <rect x="0" y="0" width="420" height="270" fill="#f8fafc"/>
+        <!-- desk -->
+        <rect x="18" y="150" width="150" height="14" fill="#a16207" rx="3"/>
+        <rect x="28" y="164" width="10" height="70" fill="#854d0e"/><rect x="148" y="164" width="10" height="70" fill="#854d0e"/>
+        <g id="deskBooks">
+          <rect x="30" y="108" width="24" height="42" fill="#3b82f6" rx="2"/><text x="42" y="134" fill="#fff" font-size="11" text-anchor="middle" font-family="monospace">B7</text>
+          <rect x="60" y="108" width="24" height="42" fill="#3b82f6" rx="2"/><text x="72" y="134" fill="#fff" font-size="11" text-anchor="middle" font-family="monospace">B2</text>
+          <rect x="60" y="138" width="24" height="12" fill="#fde047"/>
+          <rect x="90" y="108" width="24" height="42" fill="#3b82f6" rx="2"/><text x="102" y="134" fill="#fff" font-size="11" text-anchor="middle" font-family="monospace">B4</text>
+          <rect x="120" y="108" width="24" height="42" fill="none" stroke="#c9bfa9" stroke-dasharray="3 3" rx="2"/>
+        </g>
+        <text x="93" y="256" text-anchor="middle" font-size="13" font-family="Inter, sans-serif">Desk = CACHE (4 slots)</text>
+        <text x="72" y="100" text-anchor="middle" font-size="10" fill="#7a5c00">sticky note = dirty</text>
+        <!-- library -->
+        <polygon points="260,70 400,70 330,30" fill="#3b82f6"/>
+        <rect x="268" y="70" width="124" height="140" fill="#f1f5f9" stroke="#3b82f6"/>
+        <g fill="#3b82f6" opacity=".85">
+          <rect x="278" y="82" width="10" height="30"/><rect x="291" y="82" width="10" height="30"/><rect x="304" y="82" width="10" height="30"/><rect x="317" y="82" width="10" height="30"/><rect x="330" y="82" width="10" height="30"/><rect x="343" y="82" width="10" height="30"/><rect x="356" y="82" width="10" height="30"/><rect x="369" y="82" width="10" height="30"/>
+          <rect x="278" y="122" width="10" height="30"/><rect x="291" y="122" width="10" height="30"/><rect x="304" y="122" width="10" height="30"/><rect x="317" y="122" width="10" height="30"/><rect x="330" y="122" width="10" height="30"/><rect x="343" y="122" width="10" height="30"/><rect x="356" y="122" width="10" height="30"/><rect x="369" y="122" width="10" height="30"/>
+          <rect x="278" y="162" width="10" height="30"/><rect x="291" y="162" width="10" height="30"/><rect x="304" y="162" width="10" height="30"/><rect x="317" y="162" width="10" height="30"/><rect x="330" y="162" width="10" height="30"/><rect x="343" y="162" width="10" height="30"/><rect x="356" y="162" width="10" height="30"/><rect x="369" y="162" width="10" height="30"/>
+        </g>
+        <text x="330" y="232" text-anchor="middle" font-size="13" font-family="Inter, sans-serif">Library = MAIN MEMORY</text>
+        <!-- path -->
+        <path id="walkPath" d="M172 146 C 205 118, 232 118, 264 140" stroke="#94a3b8" stroke-width="2" fill="none" stroke-dasharray="5 5"/>
+        <text x="218" y="178" text-anchor="middle" font-size="11" fill="#475569">the walk =</text><text x="218" y="191" text-anchor="middle" font-size="11" fill="#475569">miss penalty</text>
+        <g id="walker" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round" fill="none">
+          <circle cx="0" cy="-27" r="4.2" fill="#1e293b" stroke="none"/>
+          <line x1="0" y1="-22" x2="0" y2="-10"/>
+          <line class="armA" x1="0" y1="-19" x2="5" y2="-13"/><line class="armB" x1="0" y1="-19" x2="-5" y2="-13"/>
+          <line class="legA" x1="0" y1="-10" x2="5" y2="0"/><line class="legB" x1="0" y1="-10" x2="-5" y2="0"/>
+        </g>
+      </svg>
+      <table class="mapping">
+        <tr><th>Library world</th><th>Cache world</th></tr>
+        <tr><td>Book (holds several pages)</td><td>Block / line (holds several words)</td></tr>
+        <tr><td>Desk slot assigned by call-number</td><td>Set chosen by the <b>index</b> bits</td></tr>
+        <tr><td>Name on the spine</td><td><b>Tag</b> (checked to confirm a hit)</td></tr>
+        <tr><td>Page number inside the book</td><td><b>Offset</b></td></tr>
+        <tr><td>Sticky note "I wrote in this"</td><td><b>Dirty bit</b> (write-back)</td></tr>
+        <tr><td>Walking to the library</td><td><b>Miss penalty</b> (memory traffic)</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 1. ANATOMY ============================ -->
+<section class="panel" id="p-anatomy">
+  <div class="grid2">
+    <aside class="sidebar">
+      <div class="card story">
+        <h3>Call numbers, not searching</h3>
+        <p>A librarian never searches the whole desk. The book's call number says <i>which slot</i> it may sit in (<b>index</b>), the label on its spine confirms <i>which book</i> it is (<b>tag</b>), and the page number finds the line inside it (<b>offset</b>).</p>
+        <p class="mono">offset bits = log₂(block size)<br>index bits = log₂(#sets)<br>tag bits = address bits − index − offset</p>
+        <p class="muted">#sets = cache size ÷ (block size × ways). Fully associative ⇒ 1 set ⇒ 0 index bits: any book may go in any slot.</p>
       </div>
-      <div class="card notes">
-        <h3>Notes</h3>
-        <p><b>Write-through (WT):</b> every write updates cache and memory.</p>
-        <p><b>Write-back (WB):</b> a write updates only the cache and sets the dirty bit; the block is written to memory on eviction.</p>
-        <p><b>Write-allocate (WA):</b> a write miss first fetches the block.</p>
-        <p><b>No-write-allocate (NWA):</b> a write miss writes the word to memory and leaves the cache unchanged.</p>
-        <p class="formula">Cost: hit = t<sub>hit</sub>; block fetch or dirty write-back = t<sub>MP</sub>; word written to memory = t<sub>mem</sub> (0 with write buffer).</p>
-      </div>
+      <div class="card predict" id="anatomyQuiz"></div>
     </aside>
     <div>
       <div class="card">
-        <h3>Current access</h3>
-        <div id="wCur" class="curline">—</div>
-        <div class="tracebar" id="wBar"></div>
+        <h2>Address decoder</h2>
+        <div class="row">
+          <label class="field" style="flex:1">Address (decimal, 0x hex or 0b binary)
+            <input id="anaAddr" value="0x1A4" class="mono">
+          </label>
+          <button class="btn sm" id="anaRand">Random</button>
+          <button class="btn sm" id="anaNext">+ one block</button>
+          <button class="btn sm" id="anaNextCache">+ cache size</button>
+        </div>
+        <div id="anaBits"></div>
+        <div id="anaFields"></div>
+        <div id="anaText" class="insight"></div>
       </div>
-      <div class="grid4" id="wGrid"></div>
       <div class="card">
-        <h3>Comparison</h3>
-        <div class="tablewrap"><table id="wTable"></table></div>
-        <div class="chart" id="wChart"></div>
+        <h3>Where it lands on the desk</h3>
+        <div id="anaSets"></div>
+        <p class="muted">Try "+ cache size": the address jumps by exactly one cache-worth of bytes. The index stays the same and only the tag changes — these two addresses will always fight for the same slot in a direct-mapped cache. That fight is the seed of <b>conflict misses</b> and of <b>power-of-two stride</b> trouble.</p>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ======================= 2. MISS CLASSIFICATION ======================= -->
-<section class="panel" id="p-miss">
-  <div class="layout">
-    <aside>
+<!-- ============================ 2. CLERKS ============================ -->
+<section class="panel" id="p-clerks">
+  <div class="grid2">
+    <aside class="sidebar">
+      <div class="card story">
+        <h3>Four clerks, one desk each</h3>
+        <p>Four clerks get the <i>same</i> list of reads (R) and writes (W). They differ only in two habits:</p>
+        <p><b>When the master copy is fixed</b><br>
+        <b>Write-through</b>: every correction is also carried to the library at once. Library always up to date, many trips.<br>
+        <b>Write-back</b>: correct the desk copy, stick a note (dirty bit). The book goes back only when it leaves the desk.</p>
+        <p><b>What to do on a write to a book that is not on the desk</b><br>
+        <b>Write-allocate</b>: fetch the book first, then write in it.<br>
+        <b>No-write-allocate</b>: post the correction directly to the library; the desk is untouched.</p>
+        <p class="muted">Usual pairings: WB + WA (expect to reuse what you write), WT + NWA (writes go to memory anyway).</p>
+      </div>
       <div class="card">
         <h3>Access trace</h3>
-        <label class="field">Preset
-          <select id="mPreset">
-            <option value="tc2">TC2: 3C example (16 B cache, 4 B blocks)</option>
-            <option value="ping">Two blocks mapping to one set</option>
-            <option value="loop">Loop one block larger than cache</option>
-            <option value="custom">Custom (edited)</option>
+        <div class="field">Preset
+          <select id="clkPreset">
+            <option value="tc1">Test case TC1 (sets Tiny desk)</option>
+            <option value="rmw">Counter update: read-modify-write loop</option>
+            <option value="log">Logging: write once, never read</option>
+            <option value="init">Initialise array then sum it</option>
+            <option value="hot">Hot variable written 8×</option>
           </select>
-        </label>
-        <textarea id="mTrace" rows="7" spellcheck="false"></textarea>
-        <div class="hint" id="mErr"></div>
-        <div class="btns">
-          <button class="btn" id="mReset">Reset</button>
-          <button class="btn primary" id="mStep">Step</button>
-          <button class="btn" id="mRun">Run all</button>
         </div>
-      </div>
-      <div class="card notes">
-        <h3>Classification rule</h3>
-        <p>For a miss on block X:</p>
-        <ol>
-          <li>X never resident before → <b class="c-comp">compulsory</b></li>
-          <li>a fully associative LRU cache with the same number of blocks would hold X → <b class="c-conf">conflict</b></li>
-          <li>otherwise → <b class="c-cap">capacity</b></li>
-        </ol>
-        <p>Conflict misses fall as associativity rises; capacity misses need a larger cache; compulsory misses fall only with larger blocks.</p>
+        <textarea id="clkTrace" rows="8"></textarea>
+        <div id="clkErr" class="muted"></div>
+        <div class="row" style="margin-top:.4rem">
+          <button class="btn" id="clkReset">⟲ Reset</button>
+          <button class="btn primary" id="clkStep">Step ▶</button>
+          <button class="btn" id="clkPlay">Play ⏵</button>
+          <button class="btn" id="clkAll">Run all ⏭</button>
+        </div>
+        <label class="row muted" style="margin-top:.4rem"><input type="checkbox" id="clkFlush"> count end-of-run flush of dirty blocks</label>
       </div>
     </aside>
     <div>
-      <div class="cols2">
-        <div class="card">
-          <h3>Cache contents</h3>
-          <div id="mCache"></div>
-        </div>
-        <div class="card">
-          <h3>Reference models</h3>
-          <div class="kv"><span>Fully associative LRU (LRU → MRU)</span><code id="mShadow">—</code></div>
-          <div class="kv"><span>Blocks ever resident</span><code id="mSeen">—</code></div>
-          <div class="kv"><span>Totals</span><span id="mTotals">—</span></div>
-        </div>
+      <div class="card predict" id="clkPredict"></div>
+      <div class="card">
+        <div class="tracebar" id="clkBar"></div>
+        <div class="clerks" id="clkGrid"></div>
       </div>
       <div class="card">
-        <h3>Access log</h3>
-        <div class="tablewrap tall"><table id="mLog"></table></div>
-      </div>
-      <div class="card">
-        <h3>Same trace, same capacity, varying associativity</h3>
-        <div class="chart" id="mAssoc"></div>
+        <h3>Memory traffic &amp; time — who walked the most?</h3>
+        <div class="grid-auto">
+          <div class="chart" id="clkChartTraffic"></div>
+          <div class="chart" id="clkChartCycles"></div>
+        </div>
+        <div id="clkInsight" class="insight"></div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ======================= 3. STRIDE & TRAVERSAL ======================= -->
+<!-- ============================ 3. DETECTIVE ============================ -->
+<section class="panel" id="p-detective">
+  <div class="grid2">
+    <aside class="sidebar">
+      <div class="card story">
+        <h3>Why wasn't the book on my desk?</h3>
+        <p><b style="color:var(--comp)">Compulsory (cold)</b> — this book has <i>never</i> been on the desk. Even an infinite desk would miss.</p>
+        <p><b style="color:#a86e00">Capacity</b> — it was here before, but the desk is simply too small: even if any book could sit in any slot (fully associative, same size), it would have been pushed out.</p>
+        <p><b style="color:var(--conf)">Conflict (collision)</b> — a free-seating desk of the same size <i>would</i> still have it. It was lost only because its <i>assigned</i> slot was needed by another book.</p>
+        <p class="muted">The detective keeps two imaginary "shadow" desks to decide: a list of every book ever seen, and a fully-associative LRU desk with the same number of slots.</p>
+      </div>
+      <div class="card">
+        <h3>Trace</h3>
+        <div class="field">Preset
+          <select id="detPreset">
+            <option value="tc2">Test case TC2 (sets 16 B desk)</option>
+            <option value="ping">Ping-pong: two blocks, same set</option>
+            <option value="loop">Loop slightly larger than cache</option>
+            <option value="mix">Mixed</option>
+          </select>
+        </div>
+        <textarea id="detTrace" rows="6"></textarea>
+        <div id="detErr" class="muted"></div>
+        <div class="row" style="margin-top:.4rem">
+          <button class="btn" id="detReset">⟲ Reset</button>
+          <button class="btn primary" id="detStep">Step ▶</button>
+          <button class="btn" id="detAll">Run all ⏭</button>
+        </div>
+      </div>
+    </aside>
+    <div>
+      <div class="card predict" id="detPredict"></div>
+      <div class="grid-auto">
+        <div class="card">
+          <h3>Interrogation of access <span id="detNow">—</span></h3>
+          <div class="flow" id="detFlow"></div>
+        </div>
+        <div class="card">
+          <h3>The real desk</h3>
+          <div id="detReal"></div>
+          <h3 style="margin-top:.7rem">Shadow 1 · free-seating desk (fully assoc. LRU, same size)</h3>
+          <div class="shelf" id="detShadow"></div>
+          <h3 style="margin-top:.7rem">Shadow 2 · every book ever on the desk</h3>
+          <div class="shelf" id="detSeen"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Case file</h3>
+        <div class="stackbar" id="detBar"></div>
+        <div class="legend" style="margin:.4rem 0"><span style="--c:var(--hit)">hit</span><span style="--c:var(--comp)">compulsory</span><span style="--c:var(--cap)">capacity</span><span style="--c:var(--conf)">conflict</span></div>
+        <div class="scrollbox"><table id="detLog"></table></div>
+      </div>
+      <div class="card">
+        <h3>What if the desk had more freedom? (same trace, same size)</h3>
+        <div class="chart" id="detAssocChart"></div>
+        <div class="insight" id="detAssocText"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 4. STRIDE ============================ -->
 <section class="panel" id="p-stride">
-  <div class="layout">
-    <aside>
+  <div class="grid2">
+    <aside class="sidebar">
+      <div class="card story">
+        <h3>Reading every k-th page</h3>
+        <p>A book holds several pages (words). Read pages 1, 2, 3, … and one walk to the library serves the whole book — <b>spatial locality</b>. Read every 4th page with 4-page books and <i>every</i> read needs a new book.</p>
+        <p>Worse: if the jump equals the number of desk slots × book size, every book you fetch has the <i>same</i> call-number slot. The rest of the desk sits empty while books keep kicking each other out.</p>
+      </div>
       <div class="card">
-        <h3>Strided access: a[i·s]</h3>
-        <label class="field">Scenario
-          <select id="sPreset">
-            <option value="unit">Unit stride</option>
+        <h3>Scenario</h3>
+        <div class="field">Quick scenario
+          <select id="strPreset">
+            <option value="unit">Unit stride (a[i])</option>
             <option value="block">Stride = block size</option>
-            <option value="pow2">Stride = cache size / ways (power of two)</option>
-            <option value="pad">Same stride + one block (padded)</option>
+            <option value="pow2">Power-of-two stride (= cache size)</option>
+            <option value="pow2pad">Same, padded by one block</option>
             <option value="custom">Custom</option>
           </select>
-        </label>
-        <label class="field"><span>Stride s (elements): <b id="sStrideV"></b></span><input type="range" id="sStride" min="1" max="128" value="1"></label>
-        <label class="field"><span>Elements per pass: <b id="sCountV"></b></span><input type="range" id="sCount" min="4" max="128" value="32"></label>
-        <label class="field"><span>Passes: <b id="sPassV"></b></span><input type="range" id="sPass" min="1" max="4" value="2"></label>
-        <label class="field">Element size<select id="sElem"><option value="4">4 B</option><option value="8">8 B</option></select></label>
+        </div>
+        <label class="field"><span>Stride (elements): <span class="val" id="strStrideV"></span></span><input type="range" id="strStride" min="1" max="128" value="1"></label>
+        <label class="field"><span>Elements touched per pass: <span class="val" id="strCountV"></span></span><input type="range" id="strCount" min="4" max="128" value="32"></label>
+        <label class="field"><span>Passes over the array: <span class="val" id="strPassV"></span></span><input type="range" id="strPass" min="1" max="4" value="2"></label>
+        <label class="field">Element size (B)<select id="strElem"><option>4</option><option>8</option></select></label>
+        <div class="row"><button class="btn" id="strAnim">Animate ⏵</button><button class="btn" id="strStop">Stop ⏹</button></div>
       </div>
-      <div class="card">
-        <h3>2-D array: int a[N][N + pad]</h3>
-        <label class="field">N<select id="xN"><option>8</option><option selected>16</option><option>32</option></select></label>
-        <label class="field"><span>Padding columns: <b id="xPadV"></b></span><input type="range" id="xPad" min="0" max="8" value="0"></label>
-      </div>
-      <div class="card notes">
-        <h3>Notes</h3>
-        <p class="formula">set(i) = ⌊ i·s·e / B ⌋ mod S</p>
-        <p>First-pass hit rate ≈ 1 − s·e/B while s·e &lt; B; it is 0 once s·e ≥ B (spatial locality lost).</p>
-        <p>If s·e is a multiple of C/A, every access maps to one set and repeated passes give conflict misses.</p>
-        <p>Row-major storage: address(i, j) = (i·(N+pad) + j)·e.</p>
-      </div>
+      <div class="card predict" id="strPredict"></div>
     </aside>
     <div>
       <div class="card">
-        <h3>Strided access result</h3>
-        <div class="cols2 inner">
-          <div>
-            <div class="seq" id="sSeq"></div>
-            <div class="legend"><i class="hit"></i>hit <i class="compulsory"></i>compulsory <i class="capacity"></i>capacity <i class="conflict"></i>conflict <span class="muted">| bar = new pass</span></div>
-            <div class="sublabel">Accesses per set (shaded = misses)</div>
-            <div class="sets" id="sSets"></div>
-          </div>
-          <div><table id="sStats"></table></div>
+        <div class="row"><h2 style="margin:0">Memory, one box per block</h2><span class="spacer"></span>
+          <div class="legend"><span style="--c:var(--hit)">hit</span><span style="--c:var(--comp)">compulsory</span><span style="--c:var(--cap)">capacity</span><span style="--c:var(--conf)">conflict</span></div></div>
+        <p class="muted" id="strMemNote"></p>
+        <div class="memstrip" id="strMem"></div>
+        <h3 style="margin-top:.8rem">Access sequence <span class="muted">(black bar = new pass)</span></h3>
+        <div class="seq" id="strSeq"></div>
+      </div>
+      <div class="grid-auto">
+        <div class="card">
+          <h3>Desk slot (set) usage</h3>
+          <div class="sets" id="strSets"></div>
+          <p class="muted">Bar height = accesses to that set; red = misses. Few tall bars ⇒ crowding.</p>
+        </div>
+        <div class="card">
+          <h3>Numbers</h3>
+          <div id="strStats"></div>
         </div>
       </div>
       <div class="card">
-        <h3>Hit rate vs stride</h3>
-        <div class="chart" id="sChart"></div>
-        <p class="caption" id="sCaption"></p>
-      </div>
-      <div class="card">
-        <h3>Row-major vs column-major traversal</h3>
-        <div class="cols2 inner">
-          <div><div class="sublabel">for i { for j { a[i][j] } } (row-major)</div><div class="matrix" id="xRow"></div><div class="mstats" id="xRowS"></div></div>
-          <div><div class="sublabel">for j { for i { a[i][j] } } (column-major)</div><div class="matrix" id="xCol"></div><div class="mstats" id="xColS"></div></div>
-        </div>
-        <p class="caption" id="xCaption"></p>
+        <h3>Hit rate vs stride (current cache &amp; pass count)</h3>
+        <div class="chart" id="strChart"></div>
+        <div class="insight" id="strInsight"></div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ======================= 4. SUMMARY ======================= -->
+<!-- ============================ 5. MATRIX ============================ -->
+<section class="panel" id="p-matrix">
+  <div class="grid2">
+    <aside class="sidebar">
+      <div class="card story">
+        <h3>The book is written row by row</h3>
+        <p>C stores a 2-D array <b>row-major</b>: row 0's elements, then row 1's, … Walk along a row and you turn pages inside one book. Walk down a column and you jump a whole row's worth of bytes every step — a stride of <i>cols</i> elements.</p>
+        <p>Fix #1 <b>loop interchange</b>: swap the loops so the inner loop runs along the row.<br>Fix #2 <b>padding</b>: add a few unused columns so successive rows stop landing in the same set.</p>
+      </div>
+      <div class="card">
+        <h3>Matrix</h3>
+        <label class="field">Rows × Cols<select id="mxSize"><option value="8">8 × 8</option><option value="16" selected>16 × 16</option><option value="32">32 × 32</option></select></label>
+        <label class="field"><span>Padding columns: <span class="val" id="mxPadV">0</span></span><input type="range" id="mxPad" min="0" max="8" value="0"></label>
+        <div class="field">Traversal
+          <div class="seg" id="mxOrder"><button data-v="row" class="on">Row-major (i outer)</button><button data-v="col">Column-major (j outer)</button></div>
+        </div>
+        <div class="row"><button class="btn primary" id="mxAnim">Animate ⏵</button><button class="btn" id="mxStop">Stop ⏹</button><button class="btn" id="mxInstant">Show final</button></div>
+        <pre class="code" id="mxCode"></pre>
+      </div>
+      <div class="card predict" id="mxPredict"></div>
+    </aside>
+    <div>
+      <div class="grid-auto">
+        <div class="card">
+          <h3 id="mxTitleA">Row-major walk</h3>
+          <div class="matrix" id="mxGridA"></div>
+          <div id="mxStatsA" style="margin-top:.5rem"></div>
+        </div>
+        <div class="card">
+          <h3 id="mxTitleB">Column-major walk</h3>
+          <div class="matrix" id="mxGridB"></div>
+          <div id="mxStatsB" style="margin-top:.5rem"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Explanation</h3>
+        <div class="insight" id="mxInsight"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 6. AMAT ============================ -->
 <section class="panel" id="p-amat">
   <div class="card">
-    <h3>AMAT per scenario and write policy</h3>
-    <div class="row">
-      <span class="formula">AMAT = t<sub>hit</sub> + miss rate × t<sub>MP</sub></span>
-      <span class="muted">Measured AMAT = total cycles / accesses (includes write-through and write-back costs).</span>
-      <span class="spacer"></span>
-      <label class="inline">Operation mix
-        <select id="aMix"><option value="R">reads</option><option value="W">writes</option><option value="RW">read then write</option></select>
-      </label>
-    </div>
-    <div class="tablewrap"><table id="aTable"></table></div>
+    <h2>AMAT scoreboard — every scenario, every policy</h2>
+    <p>Average Memory Access Time is the single number that tells you how slow memory <i>feels</i>:</p>
+    <p class="mono" style="font-size:1.05rem">AMAT = Hit time + Miss rate × Miss penalty &nbsp;&nbsp;<span class="muted">(textbook, read-oriented)</span></p>
+    <p class="mono">Measured AMAT = (Σ cycles of every access, including write-through word writes and dirty write-backs) ÷ accesses</p>
+    <div id="amatFormula" class="insight"></div>
   </div>
-  <div class="cols2">
-    <div class="card"><h3>Measured AMAT (cycles)</h3><div class="chart" id="aChart"></div></div>
-    <div class="card"><h3>Miss breakdown (WB+WA)</h3><div class="chart" id="aMiss"></div></div>
+  <div class="card">
+    <div class="row"><h3 style="margin:0">Scenarios</h3><span class="spacer"></span>
+      <span class="muted">Write mix for stride/matrix scenarios:</span>
+      <div class="seg" id="amatMix"><button data-v="R" class="on">all reads</button><button data-v="W">all writes</button><button data-v="RW">read then write</button></div>
+    </div>
+    <div class="scrollbox" style="max-height:none;margin-top:.5rem"><table id="amatTable"></table></div>
+  </div>
+  <div class="grid-auto">
+    <div class="card"><h3>AMAT per scenario, all four policies</h3><div class="chart" id="amatChart"></div></div>
+    <div class="card"><h3>Miss-type breakdown per scenario</h3><div class="chart" id="amatMissChart"></div></div>
+  </div>
+  <div class="card">
+    <h3>Sensitivity: how much does the walk cost?</h3>
+    <label class="field"><span>Miss penalty: <span class="val" id="amatMPV"></span> cycles</span><input type="range" id="amatMP" min="5" max="300" value="40"></label>
+    <div class="chart" id="amatSens" style="max-width:900px;margin:auto"></div>
+    <p class="muted">Lines: AMAT of each scenario (WB+WA) as the miss penalty grows. A scenario with a 75 % hit rate degrades 4× slower than one with 0 %.</p>
   </div>
 </section>
 
@@ -677,7 +988,7 @@ i.hit { background: var(--hit); } i.compulsory { background: var(--comp); } i.ca
 
   /** grouped bar. opts: {groups:[label], series:[{name,color,values:[]}], yLabel, yFmt, highlightMin} */
   function bars(el, o) {
-    const W = o.width || 520, H = o.height || 270, L = 52, R = 10, T = 28, B = 48;
+    const W = 520, H = 270, L = 52, R = 10, T = 28, B = 48;
     const yMax = niceMax(Math.max(1e-9, ...o.series.flatMap((s) => s.values)));
     const gW = (W - L - R) / o.groups.length;
     const bw = Math.min(34, (gW - 12) / o.series.length);
@@ -732,275 +1043,643 @@ i.hit { background: var(--hit); } i.compulsory { background: var(--comp); } i.ca
   window.Charts = { line, bars, stacked, fmt };
 })();
 </script>
-<script>/* app.js: UI for the cache simulator (write policies, miss classification, stride, AMAT). */
+<script>/* app.js — UI for the Desk & Library cache lab */
 (function () {
   'use strict';
   const E = window.CacheEngine, C = window.Charts;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pct = (x) => (x * 100).toFixed(1).replace(/\.0$/, '') + '%';
-  const hex = (n) => '0x' + n.toString(16).toUpperCase();
+  const hex = (n, w) => '0x' + n.toString(16).toUpperCase().padStart(w || 1, '0');
+  const COLORS = { hit: '#10b981', compulsory: '#3b82f6', capacity: '#f59e0b', conflict: '#ef4444' };
+  const POLCOL = { 'WT+WA': '#7b5ea7', 'WT+NWA': '#2f8f9d', 'WB+WA': '#f97316', 'WB+NWA': '#6b7a8f' };
+  const ICON = {
+    desk: '<svg viewBox="0 0 24 24" width="22" height="22"><rect x="2" y="9" width="20" height="3" rx="1" fill="#a16207"/><rect x="4" y="12" width="2" height="9" fill="#854d0e"/><rect x="18" y="12" width="2" height="9" fill="#854d0e"/><rect x="7" y="4" width="4" height="5" fill="#3b82f6"/><rect x="12" y="5" width="4" height="4" fill="#60a5fa"/></svg>',
+    lib: '<svg viewBox="0 0 24 24" width="22" height="22"><polygon points="2,9 22,9 12,3" fill="#3b82f6"/><rect x="4" y="10" width="2.5" height="9" fill="#64748b"/><rect x="10.75" y="10" width="2.5" height="9" fill="#64748b"/><rect x="17.5" y="10" width="2.5" height="9" fill="#64748b"/><rect x="2" y="19" width="20" height="2.5" fill="#3b82f6"/></svg>',
+    walk: '<svg class="walkfig" viewBox="-8 -32 16 34" width="16" height="30" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round" fill="none"><circle cx="0" cy="-27" r="4" fill="#1e293b" stroke="none"/><line x1="0" y1="-22" x2="0" y2="-10"/><line class="armA" x1="0" y1="-19" x2="5" y2="-13"/><line class="armB" x1="0" y1="-19" x2="-5" y2="-13"/><line class="legA" x1="0" y1="-10" x2="5" y2="0"/><line class="legB" x1="0" y1="-10" x2="-5" y2="0"/></svg>',
+    stand: '<svg viewBox="-8 -32 16 34" width="16" height="30" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" fill="none"><circle cx="0" cy="-27" r="4" fill="#94a3b8" stroke="none"/><line x1="0" y1="-22" x2="0" y2="-10"/><line x1="0" y1="-19" x2="3" y2="-11"/><line x1="0" y1="-19" x2="-3" y2="-11"/><line x1="0" y1="-10" x2="2" y2="0"/><line x1="0" y1="-10" x2="-2" y2="0"/></svg>',
+    box: '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="6" width="18" height="14" rx="2" fill="#f97316"/><rect x="3" y="6" width="18" height="4" fill="#ea580c"/><rect x="10" y="6" width="4" height="14" fill="#fed7aa"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="2" y="5" width="20" height="14" rx="2" fill="#0ea5e9"/><polyline points="2,6 12,13 22,6" fill="none" stroke="#fff" stroke-width="1.8"/></svg>',
+  };
+  const AVATAR = { 'WT+WA': 'WT · WA', 'WT+NWA': 'WT · NWA', 'WB+WA': 'WB · WA', 'WB+NWA': 'WB · NWA' };
   const outcome = (r) => (r.hit ? 'hit' : r.missType);
-  const COL = { hit: '#10b981', compulsory: '#3b82f6', capacity: '#f59e0b', conflict: '#ef4444' };
-  const PCOL = { 'WT+WA': '#8b5cf6', 'WT+NWA': '#0ea5e9', 'WB+WA': '#f97316', 'WB+NWA': '#64748b' };
+  const label = { hit: 'Hit', compulsory: 'Compulsory', capacity: 'Capacity', conflict: 'Conflict' };
 
-  /* ---------------- configuration ---------------- */
-  const opts = (sel, vals, cur, f) => { sel.innerHTML = vals.map((v) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${f ? f(v) : v}</option>`).join(''); };
-  function assocOptions(cur) {
-    const nb = +$('cfgCache').value / +$('cfgBlock').value;
-    const vals = [1, 2, 4, 8, 16].filter((a) => a < nb).concat(['full']);
-    opts($('cfgAssoc'), vals, vals.map(String).includes(String(cur)) ? cur : 1, (a) => (a === 'full' ? 'fully assoc.' : a === 1 ? 'direct (1-way)' : a + '-way'));
+  /* ========================= configuration ========================= */
+  const PRESETS = {
+    tiny: { cacheBytes: 64, blockBytes: 16, assoc: 1 },
+    small: { cacheBytes: 256, blockBytes: 16, assoc: 1 },
+    small2: { cacheBytes: 256, blockBytes: 16, assoc: 2 },
+    mid: { cacheBytes: 1024, blockBytes: 32, assoc: 1 },
+    tc2: { cacheBytes: 16, blockBytes: 4, assoc: 1 },
+  };
+  function fillSelect(sel, values, cur, fmt) {
+    sel.innerHTML = values.map((v) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${fmt ? fmt(v) : v}</option>`).join('');
   }
-  function setCache(c, b, a) {
-    opts($('cfgCache'), [16, 32, 64, 128, 256, 512, 1024, 2048, 4096], c, (v) => v + ' B');
-    opts($('cfgBlock'), [4, 8, 16, 32, 64], b, (v) => v + ' B');
-    assocOptions(a);
+  function refreshAssocOptions() {
+    const cb = +$('cfgCache').value, bb = +$('cfgBlock').value;
+    const nb = Math.max(1, cb / bb);
+    const cur = $('cfgAssoc').value || '1';
+    const opts = [1, 2, 4, 8, 16].filter((a) => a < nb).concat(['full']);
+    fillSelect($('cfgAssoc'), opts, opts.map(String).includes(cur) ? cur : '1', (a) => (a === 'full' ? 'Fully associative' : a === 1 ? 'Direct-mapped (1-way)' : `${a}-way`));
   }
-  function base() {
+  function applyPreset(name) {
+    const p = PRESETS[name]; if (!p) return;
+    fillSelect($('cfgCache'), [16, 32, 64, 128, 256, 512, 1024, 2048, 4096], p.cacheBytes);
+    fillSelect($('cfgBlock'), [4, 8, 16, 32, 64], p.blockBytes);
+    refreshAssocOptions();
+    $('cfgAssoc').value = String(p.assoc);
+    if (name === 'tc2' && ![...$('cfgPreset').options].some((o) => o.value === 'tc2')) {
+      $('cfgPreset').insertAdjacentHTML('beforeend', '<option value="tc2">TC2 desk (16 B, 4 B blocks, direct)</option>');
+    }
+    $('cfgPreset').value = name;
+  }
+  function baseCfg() {
     const a = $('cfgAssoc').value;
     return {
       cacheBytes: +$('cfgCache').value, blockBytes: +$('cfgBlock').value, wordBytes: 4,
-      assoc: a === 'full' ? 'full' : +a, repl: $('cfgRepl').value, addrBits: Math.min(32, Math.max(8, +$('cfgAddr').value || 16)),
-      hitTime: Math.max(1, +$('cfgHit').value || 1), memTime: Math.max(1, +$('cfgMem').value || 1),
-      missPenalty: Math.max(1, +$('cfgMP').value || 1), writeBuffer: $('cfgWB').checked,
+      assoc: a === 'full' ? 'full' : +a, repl: $('cfgRepl').value, addrBits: Math.max(6, Math.min(32, +$('cfgAddr').value || 16)),
+      hitTime: Math.max(1, +$('cfgHit').value || 1), memTime: Math.max(1, +$('cfgMem').value || 1), missPenalty: Math.max(1, +$('cfgMP').value || 1),
+      writeBuffer: $('cfgWB').checked,
     };
   }
-  const cfg = (x) => E.normalize(Object.assign(base(), { write: 'WB', alloc: 'WA' }, x || {}));
-  function derived() {
+  function cfg(extra) { return E.normalize(Object.assign(baseCfg(), { write: 'WB', alloc: 'WA' }, extra || {})); }
+  function renderDerived() {
     const c = cfg();
-    $('cfgDerived').innerHTML = c.errors.length ? `<span class="err">${esc(c.errors.join('; '))}</span>`
-      : `S = ${c.numSets} sets × ${c.ways} way · tag ${c.tagBits} | index ${c.indexBits} | offset ${c.offsetBits} bits`;
-    return !c.errors.length;
+    $('cfgDerived').innerHTML = c.errors.length
+      ? `<span class="err">${esc(c.errors.join('; '))}</span>`
+      : `${c.numBlocks} blocks · ${c.numSets} set${c.numSets > 1 ? 's' : ''} × ${c.ways} way · ${c.wordsPerBlock} words/block<br>tag ${c.tagBits} | index ${c.indexBits} | offset ${c.offsetBits} bits`;
   }
-  const hooks = [];
-  function changed() { if (!derived()) return; hooks.forEach((f) => f()); }
 
-  /* ---------------- tabs ---------------- */
-  document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === b));
-    document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'p-' + b.dataset.tab));
-  }));
+  const listeners = [];
+  const onCfg = (fn) => listeners.push(fn);
+  function cfgChanged() { renderDerived(); if (cfg().errors.length) return; listeners.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } }); }
 
-  /* ---------------- shared renderers ---------------- */
-  function cacheTable(cache, last) {
-    const c = cache.cfg; let rows = '', empty = 0;
-    for (let s = 0; s < c.numSets; s++) cache.sets[s].forEach((l, w) => {
-      if (!l.valid) { empty++; return; }
-      const f = last && last.index === s && last.way === w;
-      rows += `<tr class="${f ? 'flash' : ''}"><td class="n">${s}</td>${c.ways > 1 ? `<td class="n">${w}</td>` : ''}<td class="n"><span class="${l.dirty ? 'd1' : ''}">${l.dirty ? 1 : 0}</span></td><td class="m">${hex(l.tag)}</td><td class="m">B${l.blockAddr}</td></tr>`;
-    });
-    return `<div class="tablewrap"><table><tr><th class="n">set</th>${c.ways > 1 ? '<th class="n">way</th>' : ''}<th class="n">D</th><th>tag</th><th>block</th></tr>${rows || '<tr><td colspan="5" class="muted">empty</td></tr>'}</table></div>` +
-      (empty && rows ? `<div class="muted" style="margin-top:.25rem">${empty} invalid line(s) not shown</div>` : '');
+  /* ========================= tabs ========================= */
+  let activeTab = 'intro';
+  function showTab(t) {
+    activeTab = t;
+    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
+    document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'p-' + t));
+    $('config').style.display = t === 'intro' ? 'none' : '';
+    try { if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t); } catch (e) { /* srcdoc / file iframe */ }
   }
-  function parse(id, errId) {
-    try { const t = E.parseTrace($(id).value); $(errId).className = 'hint'; $(errId).textContent = `${t.length} accesses`; return t; }
-    catch (e) { $(errId).className = 'hint err'; $(errId).textContent = e.message; return []; }
-  }
-  const addrLine = (r) => `${r.op} ${hex(r.addr)} = <span class="f tag">tag ${hex(r.tag)}</span><span class="f idx">set ${r.index}</span><span class="f off">offset ${r.offset}</span> → block B${r.blockAddr}`;
+  document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.goto)));
 
-  /* ================= 1. WRITE POLICIES ================= */
-  const W_PRESETS = {
+  /* ========================= predict-first widget ========================= */
+  function predict(el, spec) {
+    let picked = null;
+    function draw() {
+      el.innerHTML = `<h3>Predict first</h3><div>${spec.question()}</div>
+        <div class="opts">${spec.options.map((o, i) => `<button data-i="${i}" class="${picked === i ? 'picked' : ''}">${esc(o.label)}</button>`).join('')}</div>
+        <button class="btn sm" data-check ${picked == null ? 'disabled' : ''}>Check my guess</button>
+        <div class="reveal"></div>`;
+      el.querySelectorAll('.opts button').forEach((b) => b.addEventListener('click', () => { picked = +b.dataset.i; draw(); }));
+      el.querySelector('[data-check]').addEventListener('click', () => {
+        const ans = spec.answer();
+        const ok = spec.options[picked].value === ans.value;
+        const r = el.querySelector('.reveal');
+        r.className = 'reveal ' + (ok ? 'good' : 'bad');
+        r.innerHTML = (ok ? '<b class="ok">Correct.</b> ' : `<b class="no">Not quite.</b> Answer: <b>${esc(spec.options.find((o) => o.value === ans.value)?.label || ans.value)}</b>. `) + ans.why;
+      });
+    }
+    draw();
+    return { redraw: () => { picked = null; draw(); } };
+  }
+  const bucket = (h) => (h < 0.125 ? 0 : h < 0.375 ? 25 : h < 0.625 ? 50 : h < 0.85 ? 75 : 100);
+  const BUCKETS = [{ label: '≈ 0%', value: 0 }, { label: '≈ 25%', value: 25 }, { label: '≈ 50%', value: 50 }, { label: '≈ 75%', value: 75 }, { label: '≈ 90–100%', value: 100 }];
+
+  /* ========================= cache table renderer ========================= */
+  function cacheTable(cache, flash, onlyValid) {
+    const c = cache.cfg;
+    const maxRows = 64;
+    let hidden = 0;
+    let rows = '', n = 0;
+    for (let s = 0; s < c.numSets && n < maxRows; s++) {
+      cache.sets[s].forEach((l, w) => {
+        if (n >= maxRows) return;
+        if (onlyValid && !l.valid) { hidden++; return; }
+        n++;
+        const f = flash && flash.index === s && flash.way === w;
+        rows += `<tr class="${f ? 'flash' : ''} ${w === 0 && s > 0 && c.ways > 1 ? 'set-sep' : ''}"><td>${w === 0 ? s : ''}</td>${c.ways > 1 ? `<td>${w}</td>` : ''}<td>${l.valid ? 1 : 0}</td><td><span class="dirtybit ${l.dirty ? 'on' : ''}">${l.valid ? (l.dirty ? 1 : 0) : '·'}</span></td><td>${l.valid ? hex(l.tag) : '—'}</td><td>${l.valid ? 'B' + l.blockAddr : '—'}</td></tr>`;
+      });
+    }
+    const more = (onlyValid ? (hidden ? `<tr><td colspan="6" class="muted">${n ? '' : 'Desk empty. '}${hidden} empty line(s) hidden</td></tr>` : '') : '') + (!onlyValid && c.numBlocks > maxRows ? `<tr><td colspan="6" class="muted">… ${c.numBlocks - maxRows} more lines</td></tr>` : '');
+    return `<div class="scrollbox" style="max-height:230px"><table class="ctable"><tr><th>Set</th>${c.ways > 1 ? '<th>Way</th>' : ''}<th>V</th><th>D</th><th>Tag</th><th>Book</th></tr>${rows}${more}</table></div>`;
+  }
+
+  /* ========================= 1. ANATOMY ========================= */
+  function parseAddr(s) { s = String(s).trim(); const v = /^0x/i.test(s) ? parseInt(s, 16) : /^0b/i.test(s) ? parseInt(s.slice(2), 2) : parseInt(s, 10); return Number.isFinite(v) && v >= 0 ? v : null; }
+  function renderAnatomy() {
+    const c = cfg();
+    let a = parseAddr($('anaAddr').value);
+    if (a == null) { $('anaText').textContent = 'Type a non-negative number, e.g. 420, 0x1A4 or 0b110100100.'; return; }
+    const max = Math.pow(2, c.addrBits);
+    if (a >= max) { a = a % max; }
+    const f = E.split(c, a);
+    const bin = a.toString(2).padStart(c.addrBits, '0');
+    let bits = '', labs = '';
+    for (let i = 0; i < c.addrBits; i++) {
+      const pos = c.addrBits - 1 - i;
+      const cls = pos < c.offsetBits ? 'offset' : pos < c.offsetBits + c.indexBits ? 'index' : 'tag';
+      bits += `<div class="bit ${cls}" title="bit ${pos}">${bin[i]}</div>`;
+      labs += `<div style="width:26px;text-align:center">${pos}</div>`;
+    }
+    $('anaBits').innerHTML = `<div class="bits">${bits}</div><div class="bitlabels">${labs}</div>`;
+    $('anaFields').innerHTML = `<div style="margin:.6rem 0">
+      <span class="fieldbox tag"><small>tag (${c.tagBits} b)</small>${hex(f.tag)}</span>
+      <span class="fieldbox index"><small>index (${c.indexBits} b)</small>${c.indexBits ? f.index : '—'}</span>
+      <span class="fieldbox offset"><small>offset (${c.offsetBits} b)</small>${f.offset}</span>
+      <span class="fieldbox" style="background:var(--paper-2)"><small>block (book) no.</small>B${f.blockAddr}</span></div>`;
+    $('anaText').innerHTML = `Address <b>${a}</b> (${hex(a)}) lives in book <b>B${f.blockAddr}</b> = ⌊${a} / ${c.blockBytes}⌋, at byte ${f.offset} (word ${f.word}) inside it. ` +
+      (c.numSets > 1 ? `Book B${f.blockAddr} may only sit in desk slot <b>set ${f.index}</b> = ${f.blockAddr} mod ${c.numSets}` + (c.ways > 1 ? `, in any of its ${c.ways} ways.` : '.') : `The desk is fully associative: B${f.blockAddr} may sit in <b>any</b> of the ${c.numBlocks} slots, so the whole block number (${f.blockAddr}) is the tag.`) +
+      ` Its spine label (tag) is ${f.tag} = ⌊${f.blockAddr} / ${c.numSets}⌋.`;
+    // sets view
+    const S = Math.min(c.numSets, 128);
+    let g = `<div style="display:grid;grid-template-columns:repeat(${Math.min(16, S)},1fr);gap:3px">`;
+    for (let s = 0; s < S; s++) {
+      const on = s === f.index;
+      g += `<div style="border:2px solid ${on ? 'var(--ink)' : 'var(--line)'};border-radius:6px;padding:2px;background:${on ? '#fff8d0' : '#fff'}">
+        <div class="mono" style="font-size:.62rem;text-align:center;color:var(--ink-3)">set ${s}</div>
+        <div style="display:flex;gap:2px;justify-content:center">${Array.from({ length: Math.min(c.ways, 8) }, () => `<div style="width:${c.ways > 4 ? 6 : 12}px;height:20px;border-radius:2px;background:${on ? 'var(--accent)' : 'var(--paper-2)'}"></div>`).join('')}</div></div>`;
+    }
+    g += '</div>';
+    if (c.numSets > S) g += `<p class="muted">(${c.numSets - S} more sets not shown)</p>`;
+    $('anaSets').innerHTML = g;
+  }
+  $('anaAddr').addEventListener('input', renderAnatomy);
+  $('anaRand').addEventListener('click', () => { const c = cfg(); $('anaAddr').value = hex(Math.floor(Math.random() * Math.min(65536, Math.pow(2, c.addrBits)))); renderAnatomy(); });
+  $('anaNext').addEventListener('click', () => { const a = parseAddr($('anaAddr').value) || 0; $('anaAddr').value = hex(a + cfg().blockBytes); renderAnatomy(); });
+  $('anaNextCache').addEventListener('click', () => { const a = parseAddr($('anaAddr').value) || 0; const c = cfg(); $('anaAddr').value = hex(a + c.cacheBytes / c.ways); renderAnatomy(); });
+
+  // anatomy quiz (numeric)
+  let quizAddr = 0;
+  function drawQuiz() {
+    const c = cfg();
+    quizAddr = Math.floor(Math.random() * 4096) & ~3;
+    $('anatomyQuiz').innerHTML = `<h3>Predict first: set number</h3>
+      <p>With the current desk (${c.cacheBytes} B, ${c.blockBytes} B blocks, ${c.numSets} sets), which set does address <b class="mono">${hex(quizAddr)}</b> map to?</p>
+      <div class="row"><input id="qzIn" type="number" min="0" style="width:90px;padding:.3rem;border:1px solid var(--line);border-radius:6px"><button class="btn sm" id="qzGo">Check</button><button class="btn sm" id="qzNew">New address</button></div>
+      <div class="reveal" id="qzOut"></div>`;
+    $('qzGo').onclick = () => {
+      const f = E.split(c, quizAddr), v = +$('qzIn').value, out = $('qzOut');
+      const ok = v === f.index;
+      out.className = 'reveal ' + (ok ? 'good' : 'bad');
+      out.innerHTML = `${ok ? '<b class="ok">Correct.</b>' : '<b class="no">Answer: set ' + f.index + '.</b>'} Block = ⌊${quizAddr} / ${c.blockBytes}⌋ = ${f.blockAddr}; set = ${f.blockAddr} mod ${c.numSets} = ${f.index}.`;
+    };
+    $('qzNew').onclick = drawQuiz;
+  }
+
+  /* ========================= 2. CLERKS ========================= */
+  const CLK_PRESETS = {
     tc1: 'R 0x00\nW 0x04\nW 0x40\nR 0x00\nW 0x14\nR 0x14',
-    rmw: Array.from({ length: 3 }, () => [0, 4, 8, 12].map((a) => `R ${hex(a)}\nW ${hex(a)}`).join('\n')).join('\n'),
-    once: Array.from({ length: 12 }, (_, i) => `W ${hex(i * 16)}`).join('\n'),
+    rmw: (() => { const t = []; for (let p = 0; p < 3; p++) for (let i = 0; i < 4; i++) t.push(`R ${hex(i * 4)}`, `W ${hex(i * 4)}`); return t.join('\n'); })(),
+    log: Array.from({ length: 12 }, (_, i) => `W ${hex(i * 16)}`).join('\n'),
+    init: Array.from({ length: 8 }, (_, i) => `W ${hex(i * 4)}`).concat(Array.from({ length: 8 }, (_, i) => `R ${hex(i * 4)}`)).join('\n'),
     hot: ['R 0x20'].concat(Array(8).fill('W 0x20')).join('\n'),
   };
-  const w = { trace: [], pos: 0, caches: [], last: [] };
-  function wReset() { w.trace = parse('wTrace', 'wErr'); w.pos = 0; w.last = []; w.caches = E.POLICIES.map((p) => new E.Cache(cfg({ write: p.write, alloc: p.alloc }))); wRender(); }
-  function wStep() { if (w.pos >= w.trace.length) return false; const t = w.trace[w.pos++]; w.last = w.caches.map((c) => c.access(t.addr, t.op === 'W')); return true; }
-  function wTotals(cache) {
-    const s = cache.summary(), fl = $('wFlush').checked ? s.dirtyAtEnd : 0;
-    return { ...s, wbF: s.blocksWrittenBack + fl, bw: s.bytesWritten + fl * cache.cfg.blockBytes, cyc: s.cycles + fl * cache.cfg.missPenalty };
+  const clk = { trace: [], pos: 0, caches: [], timer: null, last: [] };
+  function clkLoad() {
+    try { clk.trace = E.parseTrace($('clkTrace').value); $('clkErr').textContent = `${clk.trace.length} accesses`; $('clkErr').style.color = ''; }
+    catch (e) { clk.trace = []; $('clkErr').textContent = e.message; $('clkErr').style.color = 'var(--conf)'; }
+    clkReset();
   }
-  function wRender() {
-    const r0 = w.last[0];
-    $('wCur').innerHTML = r0 ? `#${r0.n}: ${addrLine(r0)}` : 'No access yet. Press Step.';
-    $('wBar').innerHTML = w.trace.map((t, i) => `<span class="${i === w.pos - 1 ? 'cur' : i < w.pos ? 'done' : ''}">${t.op} ${hex(t.addr)}</span>`).join('');
-    const T = w.caches.map(wTotals);
-    $('wGrid').innerHTML = E.POLICIES.map((p, i) => {
-      const r = w.last[i], t = T[i];
-      return `<div class="card pol" style="border-top:3px solid ${PCOL[p.short]}">
-        <h4>${p.name}<small>${p.short}</small></h4>
-        <div class="act">${r ? `<span class="tag-o ${outcome(r)}">${outcome(r)}</span> ${esc(r.actions.join('; '))} <b>(${r.cycles} cycle${r.cycles === 1 ? '' : 's'})</b>` : '—'}</div>
-        ${cacheTable(w.caches[i], r)}
-        <div class="counters"><span>hits<b>${t.hits}</b></span><span>misses<b>${t.misses}</b></span><span>bytes read<b>${t.bytesRead}</b></span><span>bytes written<b>${t.bw}</b></span></div>
-      </div>`;
-    }).join('');
-    const minB = Math.min(...T.map((t) => t.bytesRead + t.bw));
-    $('wTable').innerHTML = '<tr><th>policy</th><th class="n">hits</th><th class="n">misses</th><th class="n">blocks fetched</th><th class="n">words to memory</th><th class="n">write-backs</th><th class="n">dirty now</th><th class="n">traffic (B)</th><th class="n">cycles</th><th class="n">AMAT</th></tr>' +
-      E.POLICIES.map((p, i) => { const t = T[i]; return `<tr class="${w.pos && t.bytesRead + t.bw === minB ? 'best' : ''}"><td>${p.short}</td><td class="n">${t.hits}</td><td class="n">${t.misses}</td><td class="n">${t.blocksFetched}</td><td class="n">${t.wordsWrittenToMem}</td><td class="n">${t.wbF}</td><td class="n">${t.dirtyAtEnd}</td><td class="n">${t.bytesRead + t.bw}</td><td class="n">${t.cyc}</td><td class="n">${t.accesses ? (t.cyc / t.accesses).toFixed(2) : '—'}</td></tr>`; }).join('');
-    C.bars($('wChart'), { width: 900, height: 240, groups: E.POLICIES.map((p) => p.short), yLabel: 'bytes', series: [
-      { name: 'read from memory', color: '#3b82f6', values: T.map((t) => t.bytesRead) },
-      { name: 'written to memory', color: '#f97316', values: T.map((t) => t.bw) }] });
+  function clkReset() {
+    clkStop();
+    clk.pos = 0; clk.last = [];
+    clk.caches = E.POLICIES.map((p) => new E.Cache(cfg({ write: p.write, alloc: p.alloc })));
+    clkRender();
   }
-  $('wPreset').addEventListener('change', () => {
-    $('wTrace').value = W_PRESETS[$('wPreset').value];
-    if ($('wPreset').value === 'tc1') { setCache(64, 16, 1); $('cfgHit').value = 1; $('cfgMem').value = 10; $('cfgMP').value = 40; $('cfgWB').checked = false; changed(); } else wReset();
-  });
-  $('wTrace').addEventListener('change', wReset);
-  $('wReset').addEventListener('click', wReset);
-  $('wStep').addEventListener('click', () => { wStep(); wRender(); });
-  $('wRun').addEventListener('click', () => { while (wStep()); wRender(); });
-  $('wFlush').addEventListener('change', wRender);
-
-  /* ================= 2. MISS CLASSIFICATION ================= */
-  function mPresetTrace(name) {
-    const c = cfg(), N = c.numBlocks, S = c.numSets, B = c.blockBytes;
-    const blocks = name === 'tc2' ? [0, 1, 2, 3, 4, 0, 8, 0, 1, 4]
-      : name === 'ping' ? [0, S, 0, S, 0, S]
-      : [].concat(...Array.from({ length: 3 }, () => Array.from({ length: N + 1 }, (_, b) => b)));
-    return blocks.map((b) => `R ${hex(b * B)}`).join('\n');
-  }
-  const m = { trace: [], pos: 0, cache: null, notes: [] };
-  function mReset() { m.trace = parse('mTrace', 'mErr'); m.pos = 0; m.notes = []; m.cache = new E.Cache(cfg()); mRender(); mAssoc(); }
-  function mStep() {
-    if (m.pos >= m.trace.length) return false;
-    const t = m.trace[m.pos++], c = m.cache, f = E.split(c.cfg, t.addr);
-    const seen = c.everResident.has(f.blockAddr), inFA = c.shadow.has(f.blockAddr);
-    const r = c.access(t.addr, t.op === 'W');
-    m.notes.push(r.hit ? 'block present in its set'
-      : !seen ? 'first reference to this block'
-      : inFA ? 'evicted from its set; FA-LRU still holds it'
-      : 'evicted; FA-LRU would also have evicted it');
+  function clkStepOnce() {
+    if (clk.pos >= clk.trace.length) { clkStop(); return false; }
+    const t = clk.trace[clk.pos++];
+    clk.last = clk.caches.map((c) => c.access(t.addr, t.op === 'W'));
+    clkRender(true);
     return true;
   }
-  function mRender() {
-    const c = m.cache, s = c.stats, last = c.history[c.history.length - 1];
-    $('mCache').innerHTML = cacheTable(c, last);
-    $('mShadow').textContent = c.shadow.list.length ? c.shadow.list.map((b) => 'B' + b).join(' ') : '—';
-    $('mSeen').textContent = c.everResident.size ? [...c.everResident].sort((a, b) => a - b).map((b) => 'B' + b).join(' ') : '—';
-    $('mTotals').textContent = `${s.accesses} accesses: ${s.hits} hit, ${s.compulsory} compulsory, ${s.capacity} capacity, ${s.conflict} conflict`;
-    $('mLog').innerHTML = '<tr><th class="n">#</th><th>op</th><th>address</th><th>block</th><th class="n">set</th><th>tag</th><th>result</th><th>reason</th></tr>' +
-      c.history.map((h, i) => `<tr class="${i === c.history.length - 1 ? 'flash' : ''}"><td class="n">${h.n}</td><td>${h.op}</td><td class="m">${hex(h.addr)}</td><td class="m">B${h.blockAddr}</td><td class="n">${h.index}</td><td class="m">${hex(h.tag)}</td><td><span class="tag-o ${outcome(h)}">${outcome(h)}</span></td><td>${m.notes[i]}</td></tr>`).join('');
+  function clkStop() { if (clk.timer) { clearInterval(clk.timer); clk.timer = null; $('clkPlay').textContent = 'Play ⏵'; } }
+  function clkTotals(cache) {
+    const s = cache.summary();
+    const flush = $('clkFlush').checked ? s.dirtyAtEnd : 0;
+    return { ...s, flushBlocks: flush, bytesWrittenF: s.bytesWritten + flush * cache.cfg.blockBytes, cyclesF: s.cycles + flush * cache.cfg.missPenalty };
   }
-  function mAssoc() {
-    const b = base(), nb = b.cacheBytes / b.blockBytes;
-    const rows = [1, 2, 4, 8].filter((a) => a < nb).concat(['full']).map((a) => {
-      const s = E.run(Object.assign({}, b, { assoc: a }), m.trace).summary();
-      return { label: a === 'full' ? 'fully assoc.' : a === 1 ? 'direct' : a + '-way', parts: ['hit', 'compulsory', 'capacity', 'conflict'].map((k) => ({ name: k, color: COL[k], value: k === 'hit' ? s.hits : s[k] })) };
-    });
-    C.stacked($('mAssoc'), { rows, width: 760 });
+  function clkRender(animate) {
+    $('clkBar').innerHTML = clk.trace.map((t, i) => `<span class="t ${i === clk.pos - 1 ? 'cur' : i < clk.pos - 1 ? 'done' : ''}">${t.op} ${hex(t.addr)}</span>`).join('') || '<span class="muted">empty trace</span>';
+    const totals = clk.caches.map(clkTotals);
+    const done = clk.pos >= clk.trace.length && clk.trace.length > 0;
+    const minBytes = Math.min(...totals.map((t) => t.bytesRead + t.bytesWrittenF));
+    $('clkGrid').innerHTML = E.POLICIES.map((p, i) => {
+      const cache = clk.caches[i], r = clk.last[i], t = totals[i];
+      const win = done && t.bytesRead + t.bytesWrittenF === minBytes;
+      const trips = r ? r.traffic.blockRead + r.traffic.wordWrite + r.traffic.blockWrite : 0;
+      return `<div class="card clerk ${win ? 'winner' : ''}" style="--c:${POLCOL[p.short]}">
+        <h3><span class="avatar">${AVATAR[p.short]}</span>${p.name}${win ? ' <span class="chip hit">least traffic</span>' : ''}</h3>
+        <div class="lane"><span class="end l">${ICON.desk}</span><span class="end r">${ICON.lib}</span><span class="courier" data-trips="${trips}" style="left:10%">${trips ? (r.traffic.blockWrite ? ICON.box : r.traffic.wordWrite && !r.traffic.blockRead ? ICON.mail : ICON.walk) : ICON.stand}</span></div>
+        <div class="action">${r ? `<span class="chip ${outcome(r)}">${label[outcome(r)]}</span> ${r.op} ${hex(r.addr)} → set ${r.index}. ${esc(r.actions.join('. '))}. <b>${r.cycles} cyc</b>` : 'Waiting for the first access…'}</div>
+        ${cacheTable(cache, r && r.way >= 0 ? r : null, true)}
+        <div class="stats" style="margin-top:.4rem">
+          <div>hits <b>${t.hits}</b></div><div>misses <b>${t.misses}</b></div>
+          <div>blocks fetched <b>${t.blocksFetched}</b></div><div>words → mem <b>${t.wordsWrittenToMem}</b></div>
+          <div>dirty write-backs <b>${t.blocksWrittenBack}</b></div><div>dirty now <b>${t.dirtyAtEnd}</b></div>
+          <div>bytes read <b>${t.bytesRead}</b></div><div>bytes written <b>${t.bytesWrittenF}</b></div>
+          <div>total cycles <b>${t.cyclesF}</b></div><div>AMAT <b>${t.accesses ? (t.cyclesF / t.accesses).toFixed(2) : '—'}</b></div>
+        </div></div>`;
+    }).join('');
+    if (animate) requestAnimationFrame(() => document.querySelectorAll('#clkGrid .courier').forEach((el) => {
+      if (+el.dataset.trips) { el.style.left = '88%'; setTimeout(() => (el.style.left = '10%'), 600); }
+    }));
+    // charts
+    const groups = E.POLICIES.map((p) => p.short);
+    C.bars($('clkChartTraffic'), { groups, yLabel: 'bytes', series: [
+      { name: 'read from memory', color: '#3b82f6', values: totals.map((t) => t.bytesRead) },
+      { name: 'written to memory', color: '#8b5cf6', values: totals.map((t) => t.bytesWrittenF) }] });
+    C.bars($('clkChartCycles'), { groups, yLabel: 'cycles', series: [
+      { name: 'total cycles', color: '#1e293b', values: totals.map((t) => t.cyclesF) }] });
+    const wr = clk.trace.filter((t) => t.op === 'W').length;
+    let ins = `Trace so far: ${clk.pos}/${clk.trace.length} accesses (${wr} writes in full trace). `;
+    if (done) {
+      const best = E.POLICIES.filter((p, i) => totals[i].bytesRead + totals[i].bytesWrittenF === minBytes).map((p) => p.short).join(', ');
+      const fast = Math.min(...totals.map((t) => t.cyclesF));
+      const bestT = E.POLICIES.filter((p, i) => totals[i].cyclesF === fast).map((p) => p.short).join(', ');
+      ins += `<b>Least memory traffic:</b> ${best}. <b>Fewest cycles:</b> ${bestT}. `;
+      const wbwa = totals[2], wtnwa = totals[1];
+      if (wbwa.wordsWrittenToMem === 0 && wtnwa.wordsWrittenToMem > 0) ins += `Write-through sent ${wtnwa.wordsWrittenToMem} individual words to memory; write-back sent none during the run and pays later with ${wbwa.blocksWrittenBack} dirty write-back(s)${$('clkFlush').checked ? ` + ${wbwa.flushBlocks} at the final flush` : ` (+${wbwa.dirtyAtEnd} still dirty — tick “count flush” to charge them)`}. `;
+      if (totals[1].blocksFetched < totals[0].blocksFetched) ins += `No-write-allocate fetched ${totals[0].blocksFetched - totals[1].blocksFetched} fewer block(s): writes to books you never read again don't drag those books to the desk. `;
+      ins += $('cfgWB').checked ? 'Write buffer ON: word writes cost no stall time, only bus traffic.' : 'Write buffer OFF: every word written to memory stalls for the memory access time.';
+    } else ins += 'Step through or press “Run all” to see who wins.';
+    $('clkInsight').innerHTML = ins;
   }
-  $('mPreset').addEventListener('change', () => {
-    const v = $('mPreset').value;
-    if (v === 'custom') return;
-    if (v === 'tc2') { setCache(16, 4, 1); changed(); } else { $('mTrace').value = mPresetTrace(v); mReset(); }
+  $('clkPreset').addEventListener('change', () => {
+    $('clkTrace').value = CLK_PRESETS[$('clkPreset').value];
+    if ($('clkPreset').value === 'tc1') setTC1();
+    clkLoad();
   });
-  $('mTrace').addEventListener('change', () => { $('mPreset').value = 'custom'; mReset(); });
-  $('mReset').addEventListener('click', mReset);
-  $('mStep').addEventListener('click', () => { mStep(); mRender(); });
-  $('mRun').addEventListener('click', () => { while (mStep()); mRender(); });
+  function setTC1() { applyPreset('tiny'); $('cfgHit').value = 1; $('cfgMem').value = 10; $('cfgMP').value = 40; $('cfgWB').checked = false; $('cfgRepl').value = 'LRU'; cfgChanged(); }
+  $('clkTrace').addEventListener('change', clkLoad);
+  $('clkReset').addEventListener('click', clkReset);
+  $('clkStep').addEventListener('click', () => { clkStop(); clkStepOnce(); });
+  $('clkAll').addEventListener('click', () => { clkStop(); while (clk.pos < clk.trace.length) { const t = clk.trace[clk.pos++]; clk.last = clk.caches.map((c) => c.access(t.addr, t.op === 'W')); } clkRender(false); });
+  $('clkPlay').addEventListener('click', () => {
+    if (clk.timer) return clkStop();
+    if (clk.pos >= clk.trace.length) clkReset();
+    $('clkPlay').textContent = 'Pause ⏸';
+    clk.timer = setInterval(() => { if (!clkStepOnce()) clkStop(); }, 1300);
+  });
+  $('clkFlush').addEventListener('change', () => clkRender(false));
+  const clkPred = predict($('clkPredict'), {
+    question: () => 'For the trace on the left, which clerk will move the <b>fewest bytes</b> between desk and library (memory traffic)?',
+    options: E.POLICIES.map((p) => ({ label: p.short, value: p.short })),
+    answer: () => {
+      const res = E.POLICIES.map((p) => { const c = E.run(cfg({ write: p.write, alloc: p.alloc }), clk.trace); const s = c.summary(); const fl = $('clkFlush').checked ? s.dirtyAtEnd * c.cfg.blockBytes : 0; return { p, b: s.trafficBytes + fl }; });
+      const min = Math.min(...res.map((r) => r.b));
+      const win = res.filter((r) => r.b === min);
+      return { value: win[0].p.short, why: `Traffic (bytes): ${res.map((r) => `${r.p.short} ${r.b}`).join(' · ')}.${win.length > 1 ? ' (tie: ' + win.map((w) => w.p.short).join(', ') + ')' : ''}` };
+    },
+  });
 
-  /* ================= 3. STRIDE & TRAVERSAL ================= */
-  const sP = () => ({ stride: +$('sStride').value, count: +$('sCount').value, passes: +$('sPass').value, elemBytes: +$('sElem').value });
-  function sPreset(name) {
-    const c = cfg(), e = +$('sElem').value, wpb = Math.max(1, c.blockBytes / e), cw = Math.max(1, c.cacheBytes / e / c.ways);
-    const set = (s, n, p) => { $('sStride').max = Math.max(128, s); $('sStride').value = s; $('sCount').value = n; $('sPass').value = p; };
+  /* ========================= 3. DETECTIVE ========================= */
+  function detPresetTrace(name) {
+    const c = cfg(), N = c.numBlocks, B = c.blockBytes, S = c.numSets;
+    let blocks;
+    if (name === 'tc2') blocks = [0, 1, 2, 3, 4, 0, 8, 0, 1, 4];
+    else if (name === 'ping') blocks = [0, S, 0, S, 0, S, 2 * S, 0];
+    else if (name === 'loop') { blocks = []; for (let p = 0; p < 3; p++) for (let b = 0; b <= N; b++) blocks.push(b); }
+    else blocks = [0, 1, S, 0, 2, N, 1, S + 1, 0, 2 * N, N + 1, 1, 0];
+    return blocks.map((b) => `R ${hex(b * B)}`).join('\n');
+  }
+  const det = { trace: [], pos: 0, cache: null, pre: null };
+  function detLoad() {
+    try { det.trace = E.parseTrace($('detTrace').value); $('detErr').textContent = `${det.trace.length} accesses`; $('detErr').style.color = ''; }
+    catch (e) { det.trace = []; $('detErr').textContent = e.message; $('detErr').style.color = 'var(--conf)'; }
+    detReset();
+  }
+  function detReset() { det.pos = 0; det.cache = new E.Cache(cfg()); det.pre = null; detRender(); detAssoc(); }
+  function detStepOnce() {
+    if (det.pos >= det.trace.length) return false;
+    const t = det.trace[det.pos++];
+    const c = det.cache, f = E.split(c.cfg, t.addr);
+    det.pre = { inCache: c.sets[f.index].some((l) => l.valid && l.tag === f.tag), seen: c.everResident.has(f.blockAddr), inShadow: c.shadow.has(f.blockAddr), f, shadowBefore: c.shadow.list.slice() };
+    det.last = c.access(t.addr, t.op === 'W');
+    return true;
+  }
+  function detRender() {
+    const c = det.cache, r = det.last && det.pos ? det.last : null, p = det.pre;
+    $('detNow').textContent = r ? `#${r.n}: ${r.op} ${hex(r.addr)} (book B${r.blockAddr}, set ${r.index})` : '—';
+    if (!r) $('detFlow').innerHTML = '<p class="muted">Step to begin the interrogation.</p>';
+    else {
+      const q = (cls, txt) => `<div class="q ${cls}">${txt}</div>`;
+      let h = q(p.inCache ? 'yes' : 'no', `Q0 · Is book B${r.blockAddr} in its slot (set ${r.index}) right now? <b>${p.inCache ? 'YES' : 'NO'}</b>`);
+      if (p.inCache) h += '<div class="arrow">↓</div>' + q('verdict yes', 'HIT: no walk needed');
+      else {
+        h += '<div class="arrow">↓</div>' + q(p.seen ? 'yes' : 'no', `Q1 · Has B${r.blockAddr} ever been on this desk before? <b>${p.seen ? 'YES' : 'NO'}</b>`);
+        if (!p.seen) h += '<div class="arrow">↓</div>' + q('verdict', `<span style="color:var(--comp)">COMPULSORY miss</span><br><small>First-ever visit. An infinitely large desk would miss too.</small>`);
+        else {
+          h += '<div class="arrow">↓</div>' + q(p.inShadow ? 'yes' : 'no', `Q2 · Would a free-seating desk with the same ${c.cfg.numBlocks} slots still hold B${r.blockAddr}? <b>${p.inShadow ? 'YES' : 'NO'}</b><br><small>shadow LRU list before: [${p.shadowBefore.map((b) => 'B' + b).join(', ')}]</small>`);
+          h += '<div class="arrow">↓</div>' + (p.inShadow
+            ? q('verdict', `<span style="color:var(--conf)">CONFLICT miss</span><br><small>Desk had room overall; B${r.blockAddr} lost only because set ${r.index} is shared. More associativity would fix it.</small>`)
+            : q('verdict', `<span style="color:#a86e00">CAPACITY miss</span><br><small>Too many distinct books since last use; even free seating would have evicted it. Bigger cache needed.</small>`));
+        }
+      }
+      $('detFlow').innerHTML = h;
+    }
+    $('detReal').innerHTML = cacheTable(c, r && r.way >= 0 ? r : null);
+    const sh = c.shadow.list;
+    $('detShadow').innerHTML = Array.from({ length: c.cfg.numBlocks }, (_, i) => sh[i] != null ? `<div class="book ${r && sh[i] === r.blockAddr ? 'focus' : ''}" title="${i === 0 ? 'LRU (next to leave)' : i === sh.length - 1 ? 'MRU' : ''}">B${sh[i]}</div>` : '<div class="book empty">·</div>').slice(0, 64).join('') + '<div class="muted" style="align-self:center;margin-left:.3rem">← LRU … MRU →</div>';
+    $('detSeen').innerHTML = [...c.everResident].sort((a, b) => a - b).map((b) => `<div class="book ${r && b === r.blockAddr ? 'focus' : ''}" style="background:#6b7a8f">B${b}</div>`).join('') || '<span class="muted">none yet</span>';
+    const s = c.stats, tot = Math.max(1, s.accesses);
+    const parts = [['hit', s.hits], ['compulsory', s.compulsory], ['capacity', s.capacity], ['conflict', s.conflict]];
+    $('detBar').innerHTML = parts.map(([k, v]) => v ? `<div style="width:${(v / tot) * 100}%;background:${COLORS[k]}">${label[k]} ${v}</div>` : '').join('');
+    $('detLog').innerHTML = '<tr><th>#</th><th>Op</th><th>Addr</th><th>Book</th><th>Set</th><th>Tag</th><th>Outcome</th></tr>' +
+      c.history.map((h) => `<tr><td>${h.n}</td><td>${h.op}</td><td class="mono">${hex(h.addr)}</td><td>B${h.blockAddr}</td><td>${h.index}</td><td class="mono">${hex(h.tag)}</td><td><span class="chip ${outcome(h)}">${label[outcome(h)]}</span></td></tr>`).join('');
+  }
+  function detAssoc() {
+    const base = baseCfg(), nb = base.cacheBytes / base.blockBytes;
+    const assocs = [1, 2, 4, 8].filter((a) => a < nb).concat(['full']);
+    const rows = assocs.map((a) => {
+      const s = E.run(Object.assign({}, base, { assoc: a, write: 'WB', alloc: 'WA' }), det.trace).summary();
+      return { label: a === 'full' ? 'fully assoc.' : a === 1 ? 'direct' : a + '-way', s, parts: [
+        { name: 'hit', color: COLORS.hit, value: s.hits }, { name: 'compulsory', color: COLORS.compulsory, value: s.compulsory },
+        { name: 'capacity', color: COLORS.capacity, value: s.capacity }, { name: 'conflict', color: COLORS.conflict, value: s.conflict }] };
+    });
+    C.stacked($('detAssocChart'), { rows, width: 820 });
+    const d = rows[0].s, f = rows[rows.length - 1].s;
+    $('detAssocText').innerHTML = `Direct-mapped: ${d.conflict} conflict, ${d.capacity} capacity. Fully associative: ${f.conflict} conflict (always 0 by definition — there are no assigned slots), ${f.capacity} capacity. Compulsory misses (${d.compulsory}) never change with organisation — only a larger block (prefetching more pages per walk) reduces them. <i>Note: with LRU, a fully-associative cache can occasionally miss more than direct-mapped on cyclic loops slightly bigger than the cache.</i>`;
+  }
+  $('detPreset').addEventListener('change', () => { if ($('detPreset').value === 'tc2') { applyPreset('tc2'); cfgChanged(); } $('detTrace').value = detPresetTrace($('detPreset').value); detLoad(); });
+  $('detTrace').addEventListener('change', detLoad);
+  $('detReset').addEventListener('click', detReset);
+  $('detStep').addEventListener('click', () => { detStepOnce(); detRender(); });
+  $('detAll').addEventListener('click', () => { while (detStepOnce()); detRender(); });
+  const detPred = predict($('detPredict'), {
+    question: () => 'Run the whole trace with the current desk. Which kind of miss will be the <b>most common</b>?',
+    options: [{ label: 'Compulsory', value: 'compulsory' }, { label: 'Capacity', value: 'capacity' }, { label: 'Conflict', value: 'conflict' }],
+    answer: () => { const s = E.run(cfg(), det.trace).summary(); const arr = ['compulsory', 'capacity', 'conflict'].sort((a, b) => s[b] - s[a]); return { value: arr[0], why: `Compulsory ${s.compulsory}, capacity ${s.capacity}, conflict ${s.conflict} (hits ${s.hits}).` }; },
+  });
+
+  /* ========================= 4. STRIDE ========================= */
+  const str = { timer: null, frame: -1 };
+  function strParams() { return { stride: +$('strStride').value, count: +$('strCount').value, passes: +$('strPass').value, elemBytes: +$('strElem').value }; }
+  function strPreset(name) {
+    const c = cfg(), el = +$('strElem').value, wpb = Math.max(1, c.blockBytes / el), cw = c.cacheBytes / el;
+    const set = (s, n, p) => { $('strStride').max = Math.max(128, s); $('strStride').value = s; $('strCount').value = n; $('strPass').value = p; };
     if (name === 'unit') set(1, 32, 2);
     else if (name === 'block') set(wpb, 32, 2);
-    else if (name === 'pow2') set(cw, Math.max(4, c.ways * 2), 2);
-    else if (name === 'pad') set(cw + wpb, Math.max(4, c.ways * 2), 2);
+    else if (name === 'pow2') set(Math.min(cw / c.ways, 4096), Math.max(4, c.ways * 2), 2);
+    else if (name === 'pow2pad') set(Math.min(cw / c.ways + wpb, 4096), Math.max(4, c.ways * 2), 2);
   }
-  function sRender() {
-    const c = cfg(), P = sP();
-    $('sStrideV').textContent = `${P.stride} (${P.stride * P.elemBytes} B)`; $('sCountV').textContent = P.count; $('sPassV').textContent = P.passes;
-    const cache = E.run(c, E.strideTrace(P)), H = cache.history, s = cache.summary();
-    $('sSeq').innerHTML = H.map((r, i) => `${i && i % P.count === 0 ? '<i class="sep"></i>' : ''}<i class="${outcome(r)}" title="#${i + 1} addr ${r.addr} set ${r.index}: ${outcome(r)}"></i>`).join('');
-    const acc = new Array(c.numSets).fill(0), mis = new Array(c.numSets).fill(0);
-    H.forEach((r) => { acc[r.index]++; if (!r.hit) mis[r.index]++; });
-    const mx = Math.max(1, ...acc);
-    $('sSets').innerHTML = acc.slice(0, 256).map((a, i) => `<div style="height:${(a / mx) * 100}%" title="set ${i}: ${a} accesses, ${mis[i]} misses"><span style="height:${a ? (mis[i] / a) * 100 : 0}%"></span></div>`).join('');
-    const used = acc.filter((a) => a).length, blocks = new Set(H.map((r) => r.blockAddr)).size;
-    $('sStats').innerHTML = `<tr><th>quantity</th><th class="n">value</th></tr>
-      <tr><td>accesses</td><td class="n">${s.accesses}</td></tr>
-      <tr><td>hit rate</td><td class="n">${pct(s.hitRate)}</td></tr>
-      <tr><td>compulsory / capacity / conflict</td><td class="n">${s.compulsory} / ${s.capacity} / ${s.conflict}</td></tr>
-      <tr><td>sets used</td><td class="n">${used} of ${c.numSets}</td></tr>
-      <tr><td>distinct blocks (cache holds ${c.numBlocks})</td><td class="n">${blocks}</td></tr>
-      <tr><td>total miss penalty</td><td class="n">${s.misses * c.missPenalty} cyc</td></tr>
-      <tr><td>AMAT = ${c.hitTime} + ${s.missRate.toFixed(3)} × ${c.missPenalty}</td><td class="n">${s.amat.toFixed(2)} cyc</td></tr>`;
-    const maxS = Math.max(64, Math.min(256, Math.ceil(Math.max(P.stride, c.cacheBytes / P.elemBytes / c.ways) * 1.25)));
-    const xs = Array.from({ length: maxS }, (_, i) => i + 1);
-    const curve = (o) => xs.map((x) => [x, E.run(c, E.strideTrace({ ...P, ...o, stride: x })).summary().hitRate * 100]);
-    const wpb = c.blockBytes / P.elemBytes, cw = c.cacheBytes / P.elemBytes / c.ways;
-    const series = [
-      { name: `${P.count} elements × ${P.passes} pass(es)`, color: '#3b82f6', points: curve({}) },
-      { name: `${c.numBlocks} elements × 2 passes (fits if conflict-free)`, color: '#ef4444', points: curve({ count: c.numBlocks, passes: 2 }) },
-    ];
-    const markers = [];
-    if (wpb >= 1 && wpb <= maxS) markers.push({ x: wpb, label: 's·e = B', color: '#1d4ed8' });
-    for (let k = cw; k >= 1 && k <= maxS; k *= 2) markers.push({ x: k, label: k === cw ? 's·e = C/A' : '', color: '#b91c1c', dy: 14 });
-    C.line($('sChart'), { series, markers, cursor: P.stride, yMax: 100, xLabel: `stride s (elements of ${P.elemBytes} B)`, yLabel: 'hit rate (%)', yFmt: (v) => Math.round(v),
-      xTicks: [1, 2, 4, 8, 16, 24, 32, 48, 64, 96, 128, 192, 256].filter((t) => t <= maxS) });
-    const jump = P.stride * P.elemBytes;
-    let cap = jump < c.blockBytes ? `Jump ${jump} B < block ${c.blockBytes} B: each block serves ${c.blockBytes / jump} accesses (first-pass hit rate ${pct(1 - jump / c.blockBytes)}).`
-      : `Jump ${jump} B ≥ block ${c.blockBytes} B: every access touches a new block, so spatial locality is lost.`;
-    if (s.conflict) cap += ` Only ${used} of ${c.numSets} sets are used, giving ${s.conflict} conflict misses.`;
-    if (s.capacity) cap += ` ${blocks} distinct blocks exceed the ${c.numBlocks}-block capacity (${s.capacity} capacity misses).`;
-    $('sCaption').textContent = cap;
-  }
-  ['sStride', 'sCount', 'sPass'].forEach((id) => $(id).addEventListener('input', () => { $('sPreset').value = 'custom'; sRender(); }));
-  $('sElem').addEventListener('change', () => { if ($('sPreset').value !== 'custom') sPreset($('sPreset').value); sRender(); });
-  $('sPreset').addEventListener('change', () => { sPreset($('sPreset').value); sRender(); });
-
-  function xRender() {
-    const c = cfg(), n = +$('xN').value, pad = +$('xPad').value;
-    $('xPadV').textContent = pad;
-    const one = (order, el, sel) => {
-      const tr = E.matrixTrace({ rows: n, cols: n, pad, order }), cache = E.run(c, tr), s = cache.summary();
-      const o = new Map(); tr.forEach((t, k) => o.set(t.i * (n + pad) + t.j, outcome(cache.history[k])));
-      $(el).className = 'matrix' + (n > 16 ? ' big' : '');
-      $(el).style.gridTemplateColumns = `repeat(${n + pad}, auto)`;
-      let h = '';
-      for (let i = 0; i < n; i++) for (let j = 0; j < n + pad; j++) h += j >= n ? '<div class="pad"></div>' : `<div class="${o.get(i * (n + pad) + j)}" title="a[${i}][${j}]"></div>`;
-      $(el).innerHTML = h;
-      $(sel).textContent = `hit rate ${pct(s.hitRate)} · misses ${s.misses} (comp ${s.compulsory}, cap ${s.capacity}, conf ${s.conflict}) · AMAT ${s.amat.toFixed(2)}`;
-      return s;
+  function strRender(upTo) {
+    const c = cfg(), P = strParams();
+    $('strStrideV').textContent = `${P.stride} (= ${P.stride * P.elemBytes} B jump)`;
+    $('strCountV').textContent = P.count; $('strPassV').textContent = P.passes;
+    const trace = E.strideTrace(P);
+    const cache = E.run(c, trace);
+    const H = cache.history;
+    const N = upTo == null ? H.length : upTo + 1;
+    const shown = H.slice(0, N);
+    // memory strip: touched blocks (+ small gaps)
+    const lastOutcome = new Map(); shown.forEach((r) => lastOutcome.set(r.addr, outcome(r)));
+    const cur = upTo != null ? H[upTo] : null;
+    const touched = [...new Set(H.map((r) => r.blockAddr))].sort((a, b) => a - b);
+    const wpb = c.blockBytes / 4; // draw 4-byte word cells
+    let mem = '', prev = null, drawn = 0;
+    const box = (b) => {
+      let w = '';
+      for (let k = 0; k < wpb; k++) {
+        const addr = b * c.blockBytes + k * 4;
+        const o = lastOutcome.get(addr);
+        w += `<div class="mword ${o || ''} ${cur && cur.addr === addr ? 'cur' : ''}" title="addr ${addr} · set ${b % c.numSets}"></div>`;
+      }
+      return `<div class="mblock" title="block B${b} → set ${b % c.numSets}">${w}</div>`;
     };
-    const r = one('row', 'xRow', 'xRowS'), k = one('col', 'xCol', 'xColS');
-    const rowB = (n + pad) * 4, sets = new Set(); for (let i = 0; i < n; i++) sets.add(Math.floor((i * rowB) / c.blockBytes) % c.numSets);
-    $('xCaption').textContent = `Array = ${n * (n + pad) * 4} B, cache = ${c.cacheBytes} B. Column-major stride = ${rowB} B; one column maps to ${sets.size} of ${c.numSets} sets. AMAT: row-major ${r.amat.toFixed(2)}, column-major ${k.amat.toFixed(2)} cycles.`;
+    for (const b of touched) {
+      if (drawn > 220) { mem += `<span class="muted">… ${touched.length - drawn} more blocks</span>`; break; }
+      if (prev != null && b - prev > 1) {
+        const gap = b - prev - 1;
+        if (gap <= 3) for (let g = prev + 1; g < b; g++) { mem += box(g); drawn++; }
+        else mem += `<span class="muted" style="align-self:center;font-size:.75rem">⋯${gap} blocks skipped⋯</span>`;
+      }
+      mem += box(b); drawn++; prev = b;
+    }
+    $('strMem').innerHTML = mem;
+    $('strMemNote').innerHTML = `Array a[] of ${P.elemBytes}-byte elements at address 0. Each box is a ${c.blockBytes}-byte block (one book); each small cell is 4 bytes. Colour = outcome of the most recent access to that cell.`;
+    // sequence
+    let seq = '';
+    shown.forEach((r, i) => { if (i && i % P.count === 0) seq += '<i class="pass-sep"></i>'; seq += `<i class="${outcome(r)}" title="#${i + 1} a[${trace[i].i * P.stride}] addr ${r.addr}: ${label[outcome(r)]}"></i>`; });
+    $('strSeq').innerHTML = seq;
+    // set usage
+    const acc = new Array(c.numSets).fill(0), mis = new Array(c.numSets).fill(0);
+    shown.forEach((r) => { acc[r.index]++; if (!r.hit) mis[r.index]++; });
+    const mx = Math.max(1, ...acc);
+    $('strSets').innerHTML = acc.slice(0, 256).map((a, s) => `<div class="setcell" title="set ${s}: ${a} accesses, ${mis[s]} misses"><span>${s}</span><div class="fill" style="height:${(a / mx) * 100}%"></div><div class="fill miss" style="height:${(mis[s] / mx) * 100}%"></div></div>`).join('');
+    // stats
+    const st = { hit: 0, compulsory: 0, capacity: 0, conflict: 0 };
+    shown.forEach((r) => st[outcome(r)]++);
+    const hr = shown.length ? st.hit / shown.length : 0;
+    const used = acc.filter((a) => a > 0).length;
+    $('strStats').innerHTML = `<table>
+      <tr><td>Accesses</td><td class="num">${shown.length}</td></tr>
+      <tr><td>Hit rate</td><td class="num"><b>${pct(hr)}</b></td></tr>
+      <tr><td><span class="chip compulsory">compulsory</span></td><td class="num">${st.compulsory}</td></tr>
+      <tr><td><span class="chip capacity">capacity</span></td><td class="num">${st.capacity}</td></tr>
+      <tr><td><span class="chip conflict">conflict</span></td><td class="num">${st.conflict}</td></tr>
+      <tr><td>Sets used</td><td class="num">${used} / ${c.numSets}</td></tr>
+      <tr><td>Footprint (distinct blocks)</td><td class="num">${touched.length} (cache holds ${c.numBlocks})</td></tr>
+      <tr><td>Total miss penalty</td><td class="num">${(shown.length - st.hit) * c.missPenalty} cyc</td></tr>
+      <tr><td>AMAT = ${c.hitTime} + ${(1 - hr).toFixed(3)} × ${c.missPenalty}</td><td class="num"><b>${(c.hitTime + (1 - hr) * c.missPenalty).toFixed(2)}</b> cyc</td></tr></table>`;
+    if (upTo == null) { strChartAndInsight(c, P, cache, used, touched.length); if (typeof strPred !== 'undefined') strPred.redraw(); }
   }
-  $('xN').addEventListener('change', xRender);
-  $('xPad').addEventListener('input', xRender);
+  function strChartAndInsight(c, P, cache, used, footprint) {
+    const maxS = Math.max(64, Math.min(256, Math.max(P.stride, c.cacheBytes / P.elemBytes / c.ways) * 1.25 | 0));
+    const strides = [];
+    for (let s = 1; s <= maxS; s++) strides.push(s);
+    const curve = (passes) => strides.map((s) => [s, E.run(c, E.strideTrace({ ...P, stride: s, passes })).summary().hitRate * 100]);
+    const series = [{ name: `your scenario: ${P.count} elems × ${P.passes} pass${P.passes > 1 ? 'es' : ''}`, color: '#8b5cf6', points: curve(P.passes) }];
+    if (P.passes > 1) series.push({ name: '1 pass (cold)', color: '#3b82f6', points: curve(1), dash: true });
+    // reference sweep: exactly #blocks elements, 2 passes -> would fit if perfectly spread, so dips = conflicts
+    series.push({ name: `fits-in-cache sweep: ${c.numBlocks} elems × 2`, color: '#ef4444', points: strides.map((s) => [s, E.run(c, E.strideTrace({ ...P, stride: s, count: c.numBlocks, passes: 2 })).summary().hitRate * 100]) });
+    const wpbE = c.blockBytes / P.elemBytes, cw = c.cacheBytes / P.elemBytes / c.ways;
+    const markers = [];
+    if (wpbE >= 1 && wpbE <= maxS) markers.push({ x: wpbE, label: 'stride = block', color: '#3b82f6' });
+    for (let k = cw; k <= maxS; k *= 2) markers.push({ x: k, label: k === cw ? 'stride = cache/ways' : '', color: '#ef4444', dy: 14 });
+    const xTicks = [1, 2, 4, 8, 16, 24, 32, 48, 64, 96, 128, 192, 256].filter((t) => t <= maxS);
+    C.line($('strChart'), { series, xTicks, xLabel: `stride (elements of ${P.elemBytes} B)`, yLabel: 'hit rate %', yMax: 100, markers, cursor: P.stride, yFmt: (v) => Math.round(v) + '' });
+    const jump = P.stride * P.elemBytes, s = cache.summary();
+    let msg = '';
+    if (jump < c.blockBytes) msg += `<b>Spatial locality alive:</b> each ${c.blockBytes}-B book serves ${c.blockBytes / jump} consecutive accesses, so the first pass hits ≈ 1 − ${jump}/${c.blockBytes} = ${pct(1 - jump / c.blockBytes)}. `;
+    else msg += `<b>Spatial locality lost:</b> the ${jump}-B jump is ≥ the ${c.blockBytes}-B block, so every access needs a new book; the first pass is all misses. Only re-use in later passes (temporal locality) can produce hits. `;
+    if (P.passes > 1) {
+      if (s.conflict > 0) msg += `<br><b>Conflicts:</b> the walk uses only ${used} of ${c.numSets} sets, so books evict each other even though the cache has room (${s.conflict} conflict misses). Power-of-two strides (multiples of ${cw} elements here) are the worst offenders; adding a little padding (e.g. stride ${P.stride + Math.max(1, wpbE)}) spreads books across sets. `;
+      if (s.capacity > 0) msg += `<br><b>Capacity:</b> the walk touches ${footprint} distinct blocks but the cache holds ${c.numBlocks}; even perfect placement cannot keep them all (${s.capacity} capacity misses). `;
+      if (!s.conflict && !s.capacity) msg += '<br><b>Second pass:</b> everything still on the desk — pure temporal-locality hits. ';
+    }
+    $('strInsight').className = 'insight ' + (s.hitRate > 0.6 ? 'ok' : s.hitRate < 0.2 ? 'warn' : '');
+    $('strInsight').innerHTML = msg;
+  }
+  function strStop() { if (str.timer) { clearInterval(str.timer); str.timer = null; } }
+  ['strStride', 'strCount', 'strPass', 'strElem'].forEach((id) => $(id).addEventListener('input', () => { strStop(); if (id !== 'strElem') $('strPreset').value = 'custom'; strRender(); }));
+  $('strPreset').addEventListener('change', () => { strStop(); strPreset($('strPreset').value); strRender(); });
+  $('strAnim').addEventListener('click', () => {
+    strStop(); const P = strParams(); const total = P.count * P.passes; str.frame = 0;
+    str.timer = setInterval(() => { strRender(str.frame); if (++str.frame >= total) { strStop(); strRender(); } }, Math.max(40, 2400 / total));
+  });
+  $('strStop').addEventListener('click', () => { strStop(); strRender(); });
+  const strPred = predict($('strPredict'), {
+    question: () => { const P = strParams(); return `Stride ${P.stride}, ${P.count} elements, ${P.passes} pass(es) on the current cache. Overall hit rate?`; },
+    options: BUCKETS,
+    answer: () => { const s = E.run(cfg(), E.strideTrace(strParams())).summary(); return { value: bucket(s.hitRate), why: `Simulated hit rate = ${pct(s.hitRate)} (${s.hits}/${s.accesses}).` }; },
+  });
 
-  /* ================= 4. SUMMARY ================= */
-  function aRender() {
-    const c = cfg(), mix = $('aMix').value;
-    const mixT = (t) => (mix === 'R' ? t : mix === 'W' ? t.map((x) => ({ ...x, op: 'W' })) : t.flatMap((x) => [{ ...x, op: 'R' }, { ...x, op: 'W' }]));
-    const wpb = Math.max(1, c.blockBytes / 4), cw = c.cacheBytes / 4, cwa = Math.max(1, cw / c.ways), cnt = Math.max(4, c.ways * 2);
+  /* ========================= 5. MATRIX ========================= */
+  const mx = { order: 'row', timer: null };
+  function mxRuns() {
+    const c = cfg(), n = +$('mxSize').value, pad = +$('mxPad').value;
+    const mk = (order) => { const tr = E.matrixTrace({ rows: n, cols: n, pad, order }); const cache = E.run(c, tr); return { tr, cache, s: cache.summary() }; };
+    return { c, n, pad, row: mk('row'), col: mk('col') };
+  }
+  function mxGrid(el, run, n, pad, upTo) {
+    const map = new Map();
+    const H = run.cache.history, N = upTo == null ? H.length : Math.min(H.length, upTo + 1);
+    for (let k = 0; k < N; k++) map.set(run.tr[k].i * (n + pad) + run.tr[k].j, outcome(H[k]));
+    const cur = upTo != null && upTo < H.length ? run.tr[upTo] : null;
+    const size = n > 16 ? 11 : 20;
+    el.style.gridTemplateColumns = `repeat(${n + pad}, ${size}px)`;
+    let h = '';
+    for (let i = 0; i < n; i++) for (let j = 0; j < n + pad; j++) {
+      if (j >= n) { h += `<div class="mcell pad" style="width:${size}px;height:${size}px"></div>`; continue; }
+      const o = map.get(i * (n + pad) + j) || '';
+      h += `<div class="mcell ${o} ${cur && cur.i === i && cur.j === j ? 'cur' : ''}" style="width:${size}px;height:${size}px" title="a[${i}][${j}] @ ${(i * (n + pad) + j) * 4}"></div>`;
+    }
+    el.innerHTML = h;
+  }
+  function mxStats(el, run, c) {
+    const s = run.s;
+    el.innerHTML = `<div class="row"><span class="chip hit">hit ${pct(s.hitRate)}</span><span class="chip compulsory">comp ${s.compulsory}</span><span class="chip capacity">cap ${s.capacity}</span><span class="chip conflict">conf ${s.conflict}</span></div>
+      <div class="muted mono" style="margin-top:.3rem">AMAT = ${c.hitTime} + ${s.missRate.toFixed(3)} × ${c.missPenalty} = <b>${s.amat.toFixed(2)}</b> cyc · ${s.accesses} accesses, ${s.misses} misses</div>`;
+  }
+  function mxRender(upTo) {
+    const R = mxRuns(), c = R.c;
+    $('mxPadV').textContent = R.pad;
+    mxGrid($('mxGridA'), R.row, R.n, R.pad, upTo); mxGrid($('mxGridB'), R.col, R.n, R.pad, upTo);
+    mxStats($('mxStatsA'), R.row, c); mxStats($('mxStatsB'), R.col, c);
+    const N = R.n, cols = N + R.pad;
+    const rowCode = `<span class="kw">int</span> a[${N}][${cols}];  <span style="opacity:.6">// ${cols * N * 4} bytes</span>\n<span class="kw">for</span> (i = 0; i &lt; ${N}; i++)\n  <span class="kw">for</span> (j = 0; j &lt; ${N}; j++)\n    <span class="hl">sum += a[i][j];</span>   <span style="opacity:.6">// next: +4 B</span>`;
+    const colCode = `<span class="kw">int</span> a[${N}][${cols}];\n<span class="kw">for</span> (j = 0; j &lt; ${N}; j++)\n  <span class="kw">for</span> (i = 0; i &lt; ${N}; i++)\n    <span class="hl">sum += a[i][j];</span>   <span style="opacity:.6">// next: +${cols * 4} B</span>`;
+    $('mxCode').innerHTML = mx.order === 'row' ? rowCode : colCode;
+    const rowBytes = cols * 4, setsCol0 = new Set(); for (let i = 0; i < N; i++) setsCol0.add(Math.floor(i * rowBytes / c.blockBytes) % c.numSets);
+    const matBytes = N * cols * 4;
+    let t = `Matrix = ${matBytes} B vs cache ${c.cacheBytes} B. <b>Row-major</b> moves 4 B per step: one miss per ${c.blockBytes / 4} elements → ${pct(R.row.s.hitRate)} hits. ` +
+      `<b>Column-major</b> jumps ${rowBytes} B per step (a stride of ${cols} elements), so every element in a column comes from a different book. `;
+    t += `The ${N} rows of one column fall into only <b>${setsCol0.size}</b> of ${c.numSets} sets. `;
+    if (R.col.s.hitRate < 0.1) t += `By the time the walk returns to column j+1, the needed book was already evicted → ${pct(R.col.s.hitRate)} hits (${R.col.s.conflict} conflict, ${R.col.s.capacity} capacity misses). `;
+    else t += `Here the needed books survive until the next column → ${pct(R.col.s.hitRate)} hits. `;
+    t += R.pad === 0 && setsCol0.size < Math.min(N, c.numSets) ? ' Try <b>padding</b> (slider) to spread rows over more sets — or simply <b>interchange the loops</b>.' : R.pad ? ` With ${R.pad} padding column(s), rows now spread over ${setsCol0.size} sets.` : '';
+    $('mxInsight').innerHTML = t;
+    if (typeof mxPred !== 'undefined' && upTo == null) mxPred.redraw();
+  }
+  function mxStop() { if (mx.timer) { clearInterval(mx.timer); mx.timer = null; } }
+  document.querySelectorAll('#mxOrder button').forEach((b) => b.addEventListener('click', () => { document.querySelectorAll('#mxOrder button').forEach((x) => x.classList.toggle('on', x === b)); mx.order = b.dataset.v; mxRender(); }));
+  ['mxSize', 'mxPad'].forEach((id) => $(id).addEventListener('input', () => { mxStop(); mxRender(); }));
+  $('mxAnim').addEventListener('click', () => { mxStop(); const n = +$('mxSize').value; let k = 0; const total = n * n; mx.timer = setInterval(() => { mxRender(k); k += Math.max(1, total / 160 | 0); if (k >= total) { mxStop(); mxRender(); } }, 45); });
+  $('mxStop').addEventListener('click', () => { mxStop(); mxRender(); });
+  $('mxInstant').addEventListener('click', () => { mxStop(); mxRender(); });
+  const mxPred = predict($('mxPredict'), {
+    question: () => `Column-major walk of the ${$('mxSize').value}×${$('mxSize').value} matrix (padding ${$('mxPad').value}) on the current cache. Hit rate?`,
+    options: BUCKETS,
+    answer: () => { const s = mxRuns().col.s; return { value: bucket(s.hitRate), why: `Simulated: ${pct(s.hitRate)}.` }; },
+  });
+
+  /* ========================= 6. AMAT ========================= */
+  let amatMix = 'R';
+  function withMix(trace) {
+    if (amatMix === 'R') return trace;
+    if (amatMix === 'W') return trace.map((t) => ({ ...t, op: 'W' }));
+    return trace.flatMap((t) => [{ ...t, op: 'R' }, { ...t, op: 'W' }]);
+  }
+  function scenarios() {
+    const c = cfg(), el = 4, wpb = Math.max(1, c.blockBytes / el), cw = c.cacheBytes / el, cwWay = cw / c.ways;
+    const cnt = Math.max(4, c.ways * 2);
     let n = 1; while (n * n < cw * 4) n *= 2; n = Math.min(n, 32);
-    const sc = [
-      ['Unit stride', `s = 1, ${Math.max(4, cw / 2)} elements × 2`, E.strideTrace({ stride: 1, count: Math.max(4, cw / 2), passes: 2 })],
-      ['Stride = block', `s = ${wpb}, ${Math.max(4, c.numBlocks / 2)} elements × 2`, E.strideTrace({ stride: wpb, count: Math.max(4, c.numBlocks / 2), passes: 2 })],
-      ['Power-of-two stride', `s = ${cwa}, ${cnt} elements × 2`, E.strideTrace({ stride: cwa, count: cnt, passes: 2 })],
-      ['Padded stride', `s = ${cwa + wpb}, ${cnt} elements × 2`, E.strideTrace({ stride: cwa + wpb, count: cnt, passes: 2 })],
-      ['Row-major', `${n}×${n} int`, E.matrixTrace({ rows: n, cols: n, order: 'row' })],
-      ['Column-major', `${n}×${n} int`, E.matrixTrace({ rows: n, cols: n, order: 'col' })],
-    ].map(([name, note, t]) => ({ name, note, res: E.POLICIES.map((p) => E.run(cfg({ write: p.write, alloc: p.alloc }), mixT(t)).summary()) }));
-    $('aTable').innerHTML = `<tr><th>scenario</th><th class="n">accesses</th><th class="n">hit rate</th><th class="n">comp/cap/conf</th>${E.POLICIES.map((p) => `<th class="n">${p.short}<br><small>AMAT / traffic B</small></th>`).join('')}</tr>` +
-      sc.map((s) => { const r = s.res[2]; return `<tr><td>${s.name} <span class="muted">(${s.note})</span></td><td class="n">${r.accesses}</td><td class="n">${pct(r.hitRate)}</td><td class="n">${r.compulsory}/${r.capacity}/${r.conflict}</td>${s.res.map((x) => `<td class="n">${x.amat.toFixed(2)} / ${x.trafficBytes}</td>`).join('')}</tr>`; }).join('');
-    C.bars($('aChart'), { groups: sc.map((s) => s.name.replace(' stride', '').replace('Power-of-two', 'Pow-2')), yLabel: 'cycles',
-      series: E.POLICIES.map((p, i) => ({ name: p.short, color: PCOL[p.short], values: sc.map((s) => s.res[i].amat) })) });
-    C.stacked($('aMiss'), { rows: sc.map((s) => ({ label: s.name, parts: ['hit', 'compulsory', 'capacity', 'conflict'].map((k) => ({ name: k, color: COL[k], value: k === 'hit' ? s.res[2].hits : s.res[2][k] })) })) });
+    return [
+      { name: 'Unit stride', note: `stride 1, ${Math.max(4, cw / 2)} elems × 2 passes`, trace: withMix(E.strideTrace({ stride: 1, count: Math.max(4, cw / 2), passes: 2 })) },
+      { name: 'Stride = block', note: `stride ${wpb}, ${Math.max(4, c.numBlocks / 2)} elems × 2`, trace: withMix(E.strideTrace({ stride: wpb, count: Math.max(4, c.numBlocks / 2), passes: 2 })) },
+      { name: 'Power-of-2 stride', note: `stride ${cwWay} (cache/ways), ${cnt} elems × 2`, trace: withMix(E.strideTrace({ stride: cwWay, count: cnt, passes: 2 })) },
+      { name: 'Padded stride', note: `stride ${cwWay + wpb}, ${cnt} elems × 2`, trace: withMix(E.strideTrace({ stride: cwWay + wpb, count: cnt, passes: 2 })) },
+      { name: 'Row-major', note: `${n}×${n} int matrix`, trace: withMix(E.matrixTrace({ rows: n, cols: n, order: 'row' })) },
+      { name: 'Column-major', note: `${n}×${n} int matrix`, trace: withMix(E.matrixTrace({ rows: n, cols: n, order: 'col' })) },
+      { name: 'Clerk trace', note: 'trace from tab 2 (as typed)', trace: clk.trace },
+    ];
   }
-  $('aMix').addEventListener('change', aRender);
+  function amatRender() {
+    const sc = scenarios(), c = cfg();
+    const res = sc.map((s) => ({ ...s, p: E.POLICIES.map((p) => E.run(cfg({ write: p.write, alloc: p.alloc }), s.trace).summary()) }));
+    let h = `<tr><th rowspan="2">Scenario</th><th rowspan="2" class="num">Acc.</th><th rowspan="2">Misses (WB+WA)<br><small>comp / cap / conf</small></th>${E.POLICIES.map((p) => `<th colspan="3" style="text-align:center;color:${POLCOL[p.short]}">${p.short}</th>`).join('')}</tr><tr>${E.POLICIES.map(() => '<th class="num">hit %</th><th class="num">AMAT</th><th class="num">traffic B</th>').join('')}</tr>`;
+    res.forEach((r) => {
+      const w = r.p[2];
+      const minA = Math.min(...r.p.map((s) => s.amat));
+      h += `<tr><td><b>${r.name}</b><br><small class="muted">${r.note}</small></td><td class="num">${w.accesses}</td><td><span class="chip compulsory">${w.compulsory}</span> <span class="chip capacity">${w.capacity}</span> <span class="chip conflict">${w.conflict}</span></td>` +
+        r.p.map((s) => `<td class="num">${pct(s.hitRate)}</td><td class="num" style="${s.amat === minA ? 'font-weight:700;color:var(--hit)' : ''}">${s.amat.toFixed(2)}</td><td class="num">${s.trafficBytes}</td>`).join('') + '</tr>';
+    });
+    $('amatTable').innerHTML = h;
+    const groups = res.map((r) => r.name.replace(' stride', '').replace('Power-of-2', 'Pow-2'));
+    C.bars($('amatChart'), { groups, yLabel: 'AMAT (cycles)', series: E.POLICIES.map((p, i) => ({ name: p.short, color: POLCOL[p.short], values: res.map((r) => r.p[i].amat) })) });
+    C.stacked($('amatMissChart'), { rows: res.map((r) => ({ label: r.name, parts: [
+      { name: 'hit', color: COLORS.hit, value: r.p[2].hits }, { name: 'compulsory', color: COLORS.compulsory, value: r.p[2].compulsory },
+      { name: 'capacity', color: COLORS.capacity, value: r.p[2].capacity }, { name: 'conflict', color: COLORS.conflict, value: r.p[2].conflict }] })) });
+    const u = res[0].p[2];
+    $('amatFormula').innerHTML = `Example (unit stride, WB+WA, reads): AMAT = ${c.hitTime} + ${u.missRate.toFixed(3)} × ${c.missPenalty} = <b>${u.amatFormula.toFixed(2)}</b> cycles; measured = ${u.amat.toFixed(2)}. They agree for pure reads; with writes, the measured value also counts write-through stalls (${c.writeBuffer ? 'hidden by the write buffer' : c.memTime + ' cyc each'}) and dirty write-backs (${c.missPenalty} cyc each).`;
+    // sensitivity
+    $('amatMPV').textContent = $('amatMP').value;
+    const mps = []; for (let m = 5; m <= 300; m += 15) mps.push(m);
+    const pal = ['#10b981', '#3b82f6', '#ef4444', '#f59e0b', '#0ea5e9', '#a855f7', '#64748b'];
+    C.line($('amatSens'), { xLabel: 'miss penalty (cycles)', yLabel: 'AMAT', cursor: null, markers: [{ x: +$('amatMP').value, label: 'chosen', color: '#1e293b' }],
+      series: res.slice(0, 6).map((r, i) => ({ name: r.name, color: pal[i], dash: i === 5, points: mps.map((m) => [m, E.run(cfg({ missPenalty: m }), r.trace).summary().amat]) })) });
+  }
+  document.querySelectorAll('#amatMix button').forEach((b) => b.addEventListener('click', () => { document.querySelectorAll('#amatMix button').forEach((x) => x.classList.toggle('on', x === b)); amatMix = b.dataset.v; amatRender(); }));
+  $('amatMP').addEventListener('input', () => { $('cfgMP').value = $('amatMP').value; cfgChanged(); });
 
-  /* ---------------- wiring ---------------- */
-  $('cfgCache').addEventListener('change', () => { assocOptions($('cfgAssoc').value); changed(); });
-  $('cfgBlock').addEventListener('change', () => { assocOptions($('cfgAssoc').value); changed(); });
-  ['cfgAssoc', 'cfgRepl', 'cfgAddr', 'cfgHit', 'cfgMem', 'cfgMP', 'cfgWB'].forEach((id) => $(id).addEventListener('change', changed));
-  hooks.push(wReset);
-  hooks.push(() => { if ($('mPreset').value !== 'custom') $('mTrace').value = mPresetTrace($('mPreset').value); mReset(); });
-  hooks.push(() => { if ($('sPreset').value !== 'custom') sPreset($('sPreset').value); sRender(); });
-  hooks.push(xRender);
-  hooks.push(aRender);
+  /* ========================= wiring ========================= */
+  ['cfgCache', 'cfgBlock'].forEach((id) => $(id).addEventListener('change', () => { refreshAssocOptions(); $('cfgPreset').value = 'custom'; cfgChanged(); }));
+  ['cfgAssoc', 'cfgRepl', 'cfgAddr', 'cfgHit', 'cfgMem', 'cfgMP', 'cfgWB'].forEach((id) => $(id).addEventListener('change', () => { if (['cfgAssoc'].includes(id)) $('cfgPreset').value = 'custom'; cfgChanged(); }));
+  $('cfgPreset').addEventListener('change', () => { if ($('cfgPreset').value !== 'custom') { applyPreset($('cfgPreset').value); cfgChanged(); } });
 
-  setCache(256, 16, 1);
-  $('wTrace').value = W_PRESETS.tc1;
-  $('mPreset').value = 'ping';
-  changed();
-  window.__lab = { cfg, w, m };
+  onCfg(renderAnatomy);
+  onCfg(drawQuiz);
+  onCfg(clkReset);
+  onCfg(() => { if ($('detPreset').value !== 'tc2') $('detTrace').value = detPresetTrace($('detPreset').value); detLoad(); });
+  onCfg(() => { if ($('strPreset').value !== 'custom') strPreset($('strPreset').value); strRender(); });
+  onCfg(() => mxRender());
+  onCfg(() => { $('amatMP').value = $('cfgMP').value; amatRender(); });
+
+  // init
+  applyPreset('small');
+  $('clkTrace').value = CLK_PRESETS.tc1;
+  try { clk.trace = E.parseTrace($('clkTrace').value); } catch (e) { /* ignore */ }
+  $('detTrace').value = detPresetTrace('tc2');
+  // TC2 preset only meaningful on its own desk; start detective on generalised "mix" for the default desk
+  $('detPreset').value = 'mix'; $('detTrace').value = detPresetTrace('mix');
+  try { det.trace = E.parseTrace($('detTrace').value); } catch (e) { /* ignore */ }
+  strPreset('unit');
+  cfgChanged();
+  clkLoad();
+  const h = location.hash.slice(1);
+  if (h && $('p-' + h)) showTab(h); else showTab('intro');
+  // walker: follows the dashed path desk -> library -> desk, legs swing, faces direction of travel
+  const wk = document.getElementById('walker'), wp = document.getElementById('walkPath');
+  if (wk && wp && wp.getTotalLength) {
+    const L = wp.getTotalLength(), T = 5200, t0 = performance.now();
+    const step = (now) => {
+      const ph = ((now - t0) % T) / T, fwd = ph < .5, u = fwd ? ph * 2 : 2 - ph * 2;
+      const e = u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;   // ease in-out
+      const pt = wp.getPointAtLength(e * L), sw = Math.sin(now / 110) * 5;
+      wk.setAttribute('transform', `translate(${pt.x.toFixed(1)},${pt.y.toFixed(1)}) scale(${fwd ? 1 : -1},1)`);
+      wk.querySelector('.legA').setAttribute('x2', sw); wk.querySelector('.legB').setAttribute('x2', -sw);
+      wk.querySelector('.armA').setAttribute('x2', -sw * .8); wk.querySelector('.armB').setAttribute('x2', sw * .8);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  window.__lab = { cfg, clk, det };
 })();
 </script>
 </body>
