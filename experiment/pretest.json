@@ -1,0 +1,70 @@
+{
+  "version": 2.0,
+  "questions": [
+    {
+      "question": "1. A cache has 256 bytes, 16-byte blocks and is direct-mapped. How many sets (lines) does it have?",
+      "answers": { "a": "4", "b": "16", "c": "64", "d": "256" },
+      "explanations": {
+        "a": "Incorrect. 4 would require 64-byte blocks.",
+        "b": "Correct. Sets = cache size / (block size × ways) = 256 / (16 × 1) = 16.",
+        "c": "Incorrect. 64 is the number of 4-byte words, not blocks.",
+        "d": "Incorrect. 256 is the number of bytes."
+      },
+      "correctAnswer": "b",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "2. Which kind of locality does fetching a whole block (instead of one word) on a miss exploit?",
+      "answers": { "a": "Temporal locality", "b": "Spatial locality", "c": "Write locality", "d": "Branch locality" },
+      "explanations": {
+        "a": "Incorrect. Temporal locality is reuse of the same word over time.",
+        "b": "Correct. Neighbouring words are likely to be used soon, so they come in the same block.",
+        "c": "Incorrect. There is no standard notion called write locality.",
+        "d": "Incorrect. Branch behaviour concerns predictors, not block size."
+      },
+      "correctAnswer": "b",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "3. In a write-through cache, what happens on a write hit?",
+      "answers": {
+        "a": "Only the cache is updated and a dirty bit is set",
+        "b": "Both the cache and main memory are updated",
+        "c": "Only main memory is updated and the cache line is invalidated",
+        "d": "The write is ignored until the line is evicted"
+      },
+      "explanations": {
+        "a": "Incorrect. That describes write-back.",
+        "b": "Correct. Write-through keeps memory always up to date.",
+        "c": "Incorrect. The cache copy is also updated on a hit.",
+        "d": "Incorrect. Writes are never ignored."
+      },
+      "correctAnswer": "b",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "4. A program reads a block for the very first time. What kind of miss is this?",
+      "answers": { "a": "Conflict miss", "b": "Capacity miss", "c": "Compulsory miss", "d": "Coherence miss" },
+      "explanations": {
+        "a": "Incorrect. Conflict misses need the block to have been evicted by another block in the same set.",
+        "b": "Incorrect. Capacity misses need the block to have been in the cache earlier.",
+        "c": "Correct. The first access to a block always misses, even in an infinite cache.",
+        "d": "Incorrect. Coherence misses arise in multiprocessors and are outside the 3C model."
+      },
+      "correctAnswer": "c",
+      "difficulty": "beginner"
+    },
+    {
+      "question": "5. Hit time = 1 cycle, miss rate = 10%, miss penalty = 50 cycles. What is the AMAT?",
+      "answers": { "a": "5 cycles", "b": "6 cycles", "c": "51 cycles", "d": "50.1 cycles" },
+      "explanations": {
+        "a": "Incorrect. This forgets the hit time, which is always paid.",
+        "b": "Correct. AMAT = 1 + 0.1 × 50 = 6 cycles.",
+        "c": "Incorrect. That is the cost of a single miss, not the average.",
+        "d": "Incorrect. The miss rate multiplies the penalty, not the hit time."
+      },
+      "correctAnswer": "b",
+      "difficulty": "intermediate"
+    }
+  ]
+}

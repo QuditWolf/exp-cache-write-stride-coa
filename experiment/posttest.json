@@ -1,0 +1,80 @@
+{
+  "version": 2.0,
+  "questions": [
+    {
+      "question": "1. A loop writes each word of a large output array exactly once and never reads it back. Which policy combination generates the least memory traffic?",
+      "answers": {
+        "a": "Write-back + write-allocate",
+        "b": "Write-through + write-allocate",
+        "c": "Write-through + no-write-allocate",
+        "d": "All four are identical"
+      },
+      "explanations": {
+        "a": "Incorrect. Write-allocate fetches every block before overwriting it, and each dirty block is written back later, so the data crosses the bus twice.",
+        "b": "Incorrect. It fetches every block and also writes every word through.",
+        "c": "Correct. Each word goes straight to memory once and no block is ever fetched. (WB + NWA behaves the same here.)",
+        "d": "Incorrect. Allocation on write misses changes the traffic a lot."
+      },
+      "correctAnswer": "c",
+      "difficulty": "intermediate"
+    },
+    {
+      "question": "2. A variable is written 8 times in a row and its block stays in the cache. How many memory writes occur under write-through (no buffer) and under write-back?",
+      "answers": {
+        "a": "WT: 8 word writes; WB: 0 until the block is evicted, then 1 block write",
+        "b": "WT: 1; WB: 8",
+        "c": "WT: 8; WB: 8",
+        "d": "WT: 0; WB: 1"
+      },
+      "explanations": {
+        "a": "Correct. Write-through sends every write to memory. Write-back only sets the dirty bit and writes the block once on eviction.",
+        "b": "Incorrect. This is reversed.",
+        "c": "Incorrect. Write-back combines repeated writes in the cache.",
+        "d": "Incorrect. Write-through always writes memory."
+      },
+      "correctAnswer": "a",
+      "difficulty": "intermediate"
+    },
+    {
+      "question": "3. A miss would have been a hit in a fully associative LRU cache of the same total size. What type of miss is it?",
+      "answers": { "a": "Compulsory", "b": "Capacity", "c": "Conflict", "d": "None; it must be a hit" },
+      "explanations": {
+        "a": "Incorrect. A compulsory miss is a first-ever access, and a fully associative cache would miss too.",
+        "b": "Incorrect. A capacity miss also misses in the fully associative cache of the same size.",
+        "c": "Correct. The block was lost only because of the restricted placement (set mapping).",
+        "d": "Incorrect. In the real cache it is still a miss."
+      },
+      "correctAnswer": "c",
+      "difficulty": "intermediate"
+    },
+    {
+      "question": "4. A 1 KB direct-mapped cache has 16-byte blocks. A loop reads a[0], a[256], a[512], a[768], a[0], ... (4-byte ints, stride 256 elements = 1024 B). What is the steady-state hit rate?",
+      "answers": { "a": "75%", "b": "50%", "c": "25%", "d": "0%" },
+      "explanations": {
+        "a": "Incorrect. 75% is the unit-stride hit rate with 16 B blocks.",
+        "b": "Incorrect. Every address maps to the same set, so no block survives.",
+        "c": "Incorrect. Only one block fits in the shared set.",
+        "d": "Correct. The 1024 B jump equals the cache size, so all four blocks map to the same set and evict each other: all conflict misses."
+      },
+      "correctAnswer": "d",
+      "difficulty": "advanced"
+    },
+    {
+      "question": "5. In C, int a[64][64] is summed with i (row) in the inner loop and j (column) in the outer loop. Which change most improves the hit rate on a small direct-mapped cache?",
+      "answers": {
+        "a": "Use a write-through cache",
+        "b": "Interchange the loops so j is the inner loop (or pad rows to 65 columns)",
+        "c": "Use FIFO instead of LRU replacement",
+        "d": "Decrease the block size to 4 bytes"
+      },
+      "explanations": {
+        "a": "Incorrect. The loop only reads, so the write policy does not matter.",
+        "b": "Correct. Row-major storage makes j unit stride, and padding breaks the power-of-two row alignment that causes conflicts.",
+        "c": "Incorrect. A direct-mapped cache has no replacement choice.",
+        "d": "Incorrect. Smaller blocks remove spatial locality and make things worse."
+      },
+      "correctAnswer": "b",
+      "difficulty": "advanced"
+    }
+  ]
+}
